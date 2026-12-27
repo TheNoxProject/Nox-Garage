@@ -10,11 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,7 +30,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.noxproject.noxgarage.data.db.FuelKind
 import com.noxproject.noxgarage.data.db.Powertrain
+import com.noxproject.noxgarage.data.db.VehicleType
 import com.noxproject.noxgarage.domain.fuel.MileageEngine
+import com.noxproject.noxgarage.domain.weather.ConditionsEvaluator
+import com.noxproject.noxgarage.ui.components.BigButton
+import com.noxproject.noxgarage.ui.components.Silhouette
 import com.noxproject.noxgarage.ui.GarageState
 import com.noxproject.noxgarage.ui.GarageViewModel
 import com.noxproject.noxgarage.ui.components.Field
@@ -50,7 +50,10 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun CockpitScreen(vm: GarageViewModel, state: GarageState, id: Long, onBack: () -> Unit, onFill: (Long) -> Unit) {
+fun CockpitScreen(
+    vm: GarageViewModel, state: GarageState, id: Long, onBack: () -> Unit,
+    onFill: (Long) -> Unit, onWeather: () -> Unit, onEdit: () -> Unit,
+) {
     val vehicle = state.vehicle(id) ?: return
     val logs = state.logsFor(id)
     var editingOdometer by remember { mutableStateOf(false) }
@@ -59,22 +62,47 @@ fun CockpitScreen(vm: GarageViewModel, state: GarageState, id: Long, onBack: () 
         val accent = MaterialTheme.colorScheme.primary
         Box(Modifier.fillMaxSize()) {
             Screen(vehicle.name, onBack) {
-                Text(vehicle.model, color = Muted)
+                val twoWheeler = vehicle.vehicleType == VehicleType.TWO_WHEELER
+                Text(
+                    listOf(vehicle.model, vehicle.powertrain.label,
+                        if (vehicle.capacity > 0) "${vehicle.capacity.fmt()} ${vehicle.powertrain.fuels.first().unit}" else "")
+                        .filter { it.isNotBlank() }.joinToString(" · "),
+                    color = Muted,
+                )
+                val reading = state.reading
+                HudCard(border = accent, onClick = onWeather) {
+                    Text(
+                        when {
+                            reading != null -> "${reading.temperature?.fmt(0) ?: "—"}° · " +
+                                ConditionsEvaluator.evaluate(reading).headline(twoWheeler)
+                            state.settings.weatherCity == null -> "Set your city for weather"
+                            else -> "Weather · no recent reading"
+                        }
+                    )
+                }
                 Box(
                     Modifier.fillMaxWidth().height(200.dp)
-                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent))),
+                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.25f), Color.Transparent))),
                     Alignment.Center,
                 ) {
                     if (vehicle.mediaPath != null) {
                         AsyncImage(File(vehicle.mediaPath), vehicle.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     } else {
-                        Text(vehicle.name.take(1).uppercase(), color = accent, fontSize = 96.sp, fontWeight = FontWeight.Black)
+                        Silhouette(accent, twoWheeler)
                     }
                 }
+                vehicle.photoCredit?.let { Text("Photo: $it", color = Muted, fontSize = 11.sp) }
                 Text(
-                    "${vehicle.odometer} km", fontSize = 36.sp, fontWeight = FontWeight.Black,
-                    modifier = Modifier.clickable { editingOdometer = true },
+                    if (vehicle.odometer > 0) "${vehicle.odometer} km" else "Add odometer reading",
+                    fontSize = if (vehicle.odometer > 0) 36.sp else 20.sp, fontWeight = FontWeight.ExtraBold,
+                    color = if (vehicle.odometer > 0) Color.White else accent,
+                    modifier = Modifier.fillMaxWidth().clickable { editingOdometer = true }.padding(vertical = 4.dp),
                 )
+                if (vehicle.capacity <= 0 || vehicle.mediaPath == null) {
+                    TextButton(onClick = onEdit) {
+                        Text(if (vehicle.capacity <= 0) "Add tank size and details" else "Use your own photo")
+                    }
+                }
 
                 if (vehicle.powertrain == Powertrain.PETROL_CNG) {
                     val cost = MileageEngine.combinedCostPerKm(logs.map { it.toFill() })
@@ -100,8 +128,12 @@ fun CockpitScreen(vm: GarageViewModel, state: GarageState, id: Long, onBack: () 
                     HudCard {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Readout("Fuel cost", stats.costPerKm?.let { "₹${it.fmt(2)}" } ?: "—", Modifier.weight(1f), "per km")
-                            Readout("Est. range", stats.rangeAverage?.let { "${(it * vehicle.capacity).fmt(0)} km" } ?: "—",
-                                Modifier.weight(1f), if (fuel == FuelKind.ELECTRIC) "full charge" else "full tank")
+                            Readout("Est. range", stats.rangeAverage?.takeIf { vehicle.capacity > 0 }?.let { "${(it * vehicle.capacity).fmt(0)} km" } ?: "—",
+                                Modifier.weight(1f), when {
+                                    vehicle.capacity <= 0 -> "add tank size"
+                                    fuel == FuelKind.ELECTRIC -> "full charge"
+                                    else -> "full tank"
+                                })
                         }
                     }
                 }
@@ -125,13 +157,14 @@ fun CockpitScreen(vm: GarageViewModel, state: GarageState, id: Long, onBack: () 
                 }
                 Spacer(Modifier.height(72.dp))
             }
-            FloatingActionButton(onClick = { onFill(0) }, Modifier.align(Alignment.BottomEnd).padding(20.dp)) {
-                Icon(Icons.Filled.Add, "Add fill or charge")
-            }
+            BigButton(
+                if (vehicle.powertrain == Powertrain.ELECTRIC) "Log charge" else "Log fuel",
+                Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            ) { onFill(0) }
         }
 
         if (editingOdometer) {
-            var text by remember { mutableStateOf(vehicle.odometer.toString()) }
+            var text by remember { mutableStateOf(if (vehicle.odometer > 0) vehicle.odometer.toString() else "") }
             AlertDialog(
                 onDismissRequest = { editingOdometer = false },
                 title = { Text("Update odometer") },

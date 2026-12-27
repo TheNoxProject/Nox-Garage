@@ -36,14 +36,16 @@ import java.util.Locale
 fun Double.fmt(decimals: Int = 1): String = String.format(Locale.US, "%.${decimals}f", this)
 
 @Composable
-fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+fun Screen(title: String?, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (title != null || onBack != null) Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
             }
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            if (title != null) Text(
+                title.uppercase(), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold,
+            )
         }
         content()
     }
@@ -57,7 +59,7 @@ fun HudCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        color = Charcoal, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, border),
+        color = Charcoal, shape = RoundedCornerShape(4.dp), border = BorderStroke(1.dp, border),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(

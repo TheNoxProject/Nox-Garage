@@ -9,8 +9,11 @@ import com.noxproject.noxgarage.data.db.FuelLogEntity
 import com.noxproject.noxgarage.data.db.VehicleEntity
 import com.noxproject.noxgarage.data.network.FuelCity
 import com.noxproject.noxgarage.data.network.FuelRate
+import com.noxproject.noxgarage.data.network.OpenMeteo
+import com.noxproject.noxgarage.data.network.Place
 import com.noxproject.noxgarage.data.prefs.Settings
 import com.noxproject.noxgarage.domain.fuel.Fill
+import com.noxproject.noxgarage.domain.weather.Reading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -24,6 +27,7 @@ data class GarageState(
     val logs: List<FuelLogEntity> = emptyList(),
     val settings: Settings = Settings(),
     val cities: List<FuelCity> = emptyList(),
+    val reading: Reading? = null,
 ) {
     val active get() = vehicles.filterNot { it.archived }
     val city get() = cities.find { it.slug == settings.fuelCity }
@@ -45,10 +49,37 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
             else -> runCatching { FuelRate.parse(feed) }.getOrDefault(emptyList())
                 .also { parsed = feed to it }
         }
-        GarageState(true, vehicles, logs, settings, cities)
+        val now = System.currentTimeMillis()
+        // A reading older than six hours would mislead, so it is not shown.
+        val reading = settings.forecast?.takeIf { now - settings.forecastAt < 6 * 3_600_000L }
+            ?.let { runCatching { OpenMeteo.parseForecast(it, now / 1000) }.getOrNull() }
+        GarageState(true, vehicles, logs, settings, cities, reading)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GarageState())
 
-    init { viewModelScope.launch { repo.refreshPrices() } }
+    init { refreshOnOpen() }
+
+    fun refreshOnOpen() {
+        viewModelScope.launch { repo.refreshPrices() }
+        viewModelScope.launch { repo.refreshWeather() }
+    }
+
+    /** Saves first so the user never waits on the network; the photo arrives afterwards. */
+    fun addVehicle(vehicle: VehicleEntity, wikiTitle: String?, onSaved: (Long) -> Unit) = viewModelScope.launch {
+        val id = repo.saveVehicle(vehicle)
+        if (wikiTitle != null) viewModelScope.launch { repo.fetchPhoto(id, wikiTitle) }
+        onSaved(id)
+    }
+
+    fun searchPlaces(query: String, onDone: (List<Place>?) -> Unit) =
+        viewModelScope.launch { onDone(repo.searchPlaces(query)) }
+
+    fun setPlace(name: String, latitude: Double, longitude: Double) = viewModelScope.launch {
+        repo.prefs.setPlace(name, latitude, longitude)
+        repo.refreshWeather(force = true)
+    }
+
+    fun refreshWeather(onDone: (Boolean) -> Unit) =
+        viewModelScope.launch { onDone(repo.refreshWeather(force = true)) }
 
     fun saveVehicle(vehicle: VehicleEntity) = viewModelScope.launch { repo.saveVehicle(vehicle) }
     fun deleteVehicle(vehicle: VehicleEntity) = viewModelScope.launch { repo.deleteVehicle(vehicle) }
@@ -67,7 +98,10 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setOfflineOnly(value: Boolean) = viewModelScope.launch {
         repo.prefs.setOfflineOnly(value)
-        if (!value) repo.refreshPrices()
+        if (!value) {
+            repo.refreshPrices()
+            repo.refreshWeather()
+        }
     }
 
     fun setFuelCity(slug: String) = viewModelScope.launch { repo.prefs.setFuelCity(slug) }

@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 enum class VehicleType(val label: String) { TWO_WHEELER("2-Wheeler"), FOUR_WHEELER("4-Wheeler") }
@@ -45,6 +47,8 @@ data class VehicleEntity(
     val mediaPath: String? = null,
     val sortOrder: Int = 0,
     val archived: Boolean = false,
+    /** Attribution for a downloaded photo. */
+    val photoCredit: String? = null,
 )
 
 @Entity(
@@ -79,6 +83,10 @@ interface GarageDao {
     fun fuelLogs(): Flow<List<FuelLogEntity>>
 
     @Upsert suspend fun save(vehicle: VehicleEntity): Long
+
+    /** Never overwrites a photo the user has set in the meantime. */
+    @Query("UPDATE vehicles SET mediaPath = :path, photoCredit = :credit WHERE id = :id AND mediaPath IS NULL")
+    suspend fun attachPhoto(id: Long, path: String, credit: String): Int
     @Upsert suspend fun save(log: FuelLogEntity)
 
     @Query("UPDATE vehicles SET odometer = MAX(odometer, :odometer) WHERE id = :id")
@@ -94,12 +102,18 @@ interface GarageDao {
     suspend fun deleteLog(id: Long)
 }
 
-@Database(entities = [VehicleEntity::class, FuelLogEntity::class], version = 1, exportSchema = false)
+@Database(entities = [VehicleEntity::class, FuelLogEntity::class], version = 2, exportSchema = false)
 abstract class NoxDatabase : RoomDatabase() {
     abstract fun dao(): GarageDao
 
     companion object {
         fun create(context: Context): NoxDatabase =
-            Room.databaseBuilder(context, NoxDatabase::class.java, "nox_garage.db").build()
+            Room.databaseBuilder(context, NoxDatabase::class.java, "nox_garage.db")
+                .addMigrations(object : Migration(1, 2) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE vehicles ADD COLUMN photoCredit TEXT")
+                    }
+                })
+                .build()
     }
 }

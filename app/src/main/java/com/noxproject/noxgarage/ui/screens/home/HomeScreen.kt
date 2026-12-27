@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -21,6 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.noxproject.noxgarage.data.db.VehicleType
+import com.noxproject.noxgarage.domain.weather.ConditionsEvaluator
+import com.noxproject.noxgarage.ui.components.Silhouette
 import com.noxproject.noxgarage.ui.GarageState
 import com.noxproject.noxgarage.ui.components.HudCard
 import com.noxproject.noxgarage.ui.components.Readout
@@ -31,7 +35,7 @@ import java.io.File
 import java.util.Calendar
 
 @Composable
-fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit) {
     val monthStart = Calendar.getInstance().apply {
         set(Calendar.DAY_OF_MONTH, 1)
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -44,20 +48,31 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
             Readout("This month's fuel", "₹${spend.fmt(0)}")
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
         }
+        val headline = state.reading?.let { ConditionsEvaluator.evaluate(it).headline(false) }
+        if (headline != null || state.settings.weatherCity == null) {
+            HudCard(onClick = onWeather) {
+                Text(
+                    if (headline == null) "Set your city for weather"
+                    else "${state.reading?.temperature?.fmt(0) ?: "—"}° · ${headline.replace("your windscreen", "glass")}"
+                )
+            }
+        }
         state.active.forEach { vehicle ->
             val accent = Color(vehicle.accentColor)
             HudCard(border = accent.copy(alpha = 0.55f), onClick = { onOpen(vehicle.id) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (vehicle.mediaPath != null) {
                         AsyncImage(
-                            File(vehicle.mediaPath), null, Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
+                            File(vehicle.mediaPath), null, Modifier.size(72.dp).clip(RoundedCornerShape(4.dp)),
                             contentScale = ContentScale.Crop,
                         )
+                    } else {
+                        Silhouette(accent, vehicle.vehicleType == VehicleType.TWO_WHEELER, Modifier.width(96.dp))
                     }
                     Column {
                         Text(vehicle.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(vehicle.model, color = Muted)
-                        Text("${vehicle.odometer} km", color = accent, fontWeight = FontWeight.Black)
+                        if (vehicle.model.isNotBlank()) Text(vehicle.model, color = Muted)
+                        Text(if (vehicle.odometer > 0) "${vehicle.odometer} km" else "No reading yet", color = accent, fontWeight = FontWeight.Bold)
                     }
                 }
             }

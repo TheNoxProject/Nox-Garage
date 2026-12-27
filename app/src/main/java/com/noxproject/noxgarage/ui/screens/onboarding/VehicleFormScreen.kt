@@ -14,6 +14,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,18 +54,17 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
     var model by rememberSaveable { mutableStateOf(existing?.model ?: "") }
     var type by rememberSaveable { mutableStateOf(existing?.vehicleType ?: VehicleType.TWO_WHEELER) }
     var power by rememberSaveable { mutableStateOf(existing?.powertrain ?: Powertrain.PETROL) }
-    var odometer by rememberSaveable { mutableStateOf(existing?.odometer?.toString() ?: "") }
-    var capacity by rememberSaveable { mutableStateOf(existing?.capacity?.toString() ?: "") }
+    var odometer by rememberSaveable { mutableStateOf(existing?.odometer?.takeIf { it > 0 }?.toString() ?: "") }
+    var capacity by rememberSaveable { mutableStateOf(existing?.capacity?.takeIf { it > 0 }?.toString() ?: "") }
     var accent by rememberSaveable { mutableIntStateOf(existing?.accentColor ?: PaintPresets[0].second) }
     var media by rememberSaveable { mutableStateOf(existing?.mediaPath) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.importMedia(uri) { path ->
-            media = path ?: media
-            path?.let(::accentFrom)?.let { accent = it }
-        }
+        if (uri != null) vm.importMedia(uri) { path -> media = path ?: media }
     }
-    val valid = name.isNotBlank() && odometer.toIntOrNull() != null && (capacity.toDoubleOrNull() ?: 0.0) > 0
+    // A downloaded photo can arrive while this form is open.
+    LaunchedEffect(existing?.mediaPath) { if (media == null) media = existing?.mediaPath }
+    val valid = name.isNotBlank()
 
     NoxTheme(Color(accent)) {
         Screen(if (existing == null) "Add your vehicle" else "Edit vehicle", onBack) {
@@ -86,6 +87,9 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
             media?.let {
                 AsyncImage(File(it), "Vehicle photo", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop)
             }
+            media?.let { path ->
+                TextButton(onClick = { accentFrom(path)?.let { accent = it } }) { Text("Use colour from photo") }
+            }
             OutlinedButton(onClick = {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }) { Text(if (media == null) "Add photo or GIF (optional)" else "Change photo") }
@@ -98,10 +102,12 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
                         VehicleEntity(
                             id = existing?.id ?: 0,
                             name = name.trim(), vehicleType = type, model = model.trim(),
-                            odometer = odometer.toInt(), powertrain = power, capacity = capacity.toDouble(),
+                            odometer = odometer.toIntOrNull() ?: 0, powertrain = power,
+                            capacity = capacity.toDoubleOrNull() ?: 0.0,
                             accentColor = accent, mediaPath = media,
                             sortOrder = existing?.sortOrder ?: Int.MAX_VALUE,
                             archived = existing?.archived ?: false,
+                            photoCredit = existing?.photoCredit?.takeIf { media == existing?.mediaPath },
                         )
                     )
                     onDone()

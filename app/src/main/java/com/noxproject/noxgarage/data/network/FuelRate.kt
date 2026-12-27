@@ -1,8 +1,6 @@
 package com.noxproject.noxgarage.data.network
 
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class FuelPrice(val price: Double, val asOf: String, val stale: Boolean)
 
@@ -29,17 +27,7 @@ object FuelRate {
     }
 
     /** Blocking; call off the main thread. No parameters or user data are sent. */
-    fun download(): String {
-        val connection = URL(ENDPOINT).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        try {
-            check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
-    }
+    fun download(): String = httpText(ENDPOINT)
 
     private const val DAY = 24 * 60 * 60 * 1000L
 

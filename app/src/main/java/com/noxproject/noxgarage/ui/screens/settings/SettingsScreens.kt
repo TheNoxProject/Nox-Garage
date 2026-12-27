@@ -9,6 +9,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +36,7 @@ import java.util.Date
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     Screen("Settings", onBack) {
-        listOf("garage" to "Manage garage", "prices" to "Fuel prices & offline mode", "about" to "About & credits")
+        listOf("garage" to "Manage garage", "prices" to "Fuel prices & offline mode", "weather" to "Weather city", "about" to "About & credits")
             .forEach { (route, label) ->
                 HudCard(onClick = { onOpen(route) }) { Text(label, fontWeight = FontWeight.Bold) }
             }
@@ -43,10 +44,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
 }
 
 @Composable
-fun GarageManageScreen(vm: GarageViewModel, state: GarageState, onBack: () -> Unit, onEdit: (Long) -> Unit) {
+fun GarageManageScreen(
+    vm: GarageViewModel, state: GarageState, onBack: () -> Unit,
+    onAdd: () -> Unit, onEdit: (Long) -> Unit, onEmpty: () -> Unit,
+) {
     var deleting by remember { mutableStateOf<VehicleEntity?>(null) }
+    LaunchedEffect(state.vehicles.isEmpty()) { if (state.vehicles.isEmpty()) onEmpty() }
     Screen("Manage garage", onBack) {
-        OutlinedButton(onClick = { onEdit(0) }) { Text("Add new vehicle") }
+        OutlinedButton(onClick = onAdd) { Text("Add new vehicle") }
         state.vehicles.forEach { v ->
             HudCard {
                 Text(v.name + if (v.archived) " (archived)" else "", fontWeight = FontWeight.Bold)
@@ -118,8 +123,16 @@ fun AboutScreen(onBack: () -> Unit) {
             Text("Fuel prices", fontWeight = FontWeight.Bold)
             Text("Data from fuelrate.in", color = Muted)
         }
+        HudCard(onClick = { uri.openUri("https://en.wikipedia.org/") }) {
+            Text("Vehicle photos", fontWeight = FontWeight.Bold)
+            Text("Looked up on Wikipedia, from Wikimedia Commons. Each photo's author and licence are shown under it.", color = Muted)
+        }
+        HudCard {
+            Text("Typeface", fontWeight = FontWeight.Bold)
+            Text("Saira, SIL Open Font License 1.1", color = Muted)
+        }
         HudCard(onClick = { uri.openUri("https://open-meteo.com/") }) {
-            Text("Weather (arriving in a later update)", fontWeight = FontWeight.Bold)
+            Text("Weather", fontWeight = FontWeight.Bold)
             Text("Weather data by Open-Meteo.com, CC BY 4.0", color = Muted)
         }
         Row {
