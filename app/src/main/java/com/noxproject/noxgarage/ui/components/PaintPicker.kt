@@ -59,13 +59,14 @@ private fun DragPad(modifier: Modifier, onPick: (Float, Float) -> Unit, draw: @C
 @Composable
 fun PaintPicker(color: Int, onChange: (Int) -> Unit) {
     // Hue is kept here because it is lost once a colour turns grey or black.
-    var hue by rememberSaveable { mutableFloatStateOf(hsvOf(color)[0]) }
+    var keptHue by rememberSaveable { mutableFloatStateOf(hsvOf(color)[0]) }
     var typed by rememberSaveable { mutableStateOf<String?>(null) }
     val hsv = hsvOf(color)
     val saturation = hsv[1]
     val value = hsv[2]
+    val hue = if (saturation > 0.02f && value > 0.02f) hsv[0] else keptHue
     fun set(h: Float, s: Float, v: Float) {
-        hue = h
+        keptHue = h
         typed = null
         onChange(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
     }
@@ -98,7 +99,7 @@ fun PaintPicker(color: Int, onChange: (Int) -> Unit) {
                     typed = clean
                     if (clean.length == 6) {
                         val next = 0xFF000000.toInt() or clean.toInt(16)
-                        hue = hsvOf(next)[0]
+                        keptHue = hsvOf(next)[0]
                         onChange(next)
                     }
                 },
@@ -111,7 +112,7 @@ fun PaintPicker(color: Int, onChange: (Int) -> Unit) {
                 ("Black" to Color(0xFF15151A).toArgb())
             shortcuts.forEach { (label, preset) ->
                 Box(
-                    Modifier.size(40.dp).clickable { hue = hsvOf(preset)[0]; typed = null; onChange(preset) }
+                    Modifier.size(40.dp).clickable { keptHue = hsvOf(preset)[0]; typed = null; onChange(preset) }
                         .semantics { contentDescription = label }
                         .padding(4.dp).background(Color(preset), CircleShape).border(1.dp, Color.Gray, CircleShape)
                 )

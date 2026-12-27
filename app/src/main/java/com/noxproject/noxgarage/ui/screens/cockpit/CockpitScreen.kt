@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.cockpit
 
+import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.noxproject.noxgarage.data.db.FuelKind
 import com.noxproject.noxgarage.data.db.Powertrain
 import com.noxproject.noxgarage.data.db.VehicleType
@@ -51,7 +50,6 @@ import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.theme.Muted
 import com.noxproject.noxgarage.ui.theme.NoxTheme
 import com.noxproject.noxgarage.ui.toFill
-import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
@@ -102,7 +100,7 @@ fun CockpitScreen(
                     Alignment.Center,
                 ) {
                     if (vehicle.mediaPath != null) {
-                        AsyncImage(File(vehicle.mediaPath), vehicle.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        FadedPhoto(vehicle.mediaPath, vehicle.name, Modifier.fillMaxSize())
                     } else {
                         Silhouette(Color(vehicle.accentColor), twoWheeler)
                     }

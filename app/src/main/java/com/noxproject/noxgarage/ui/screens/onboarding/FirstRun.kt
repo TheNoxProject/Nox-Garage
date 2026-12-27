@@ -1,15 +1,13 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
+import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
 import com.noxproject.noxgarage.ui.components.PaintPicker
 import com.noxproject.noxgarage.ui.components.rememberPhotoPicker
-import java.io.File
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,7 +94,7 @@ fun NameScreen(vm: GarageViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Un
             }
             val file = photo
             if (file != null) {
-                AsyncImage(File(file), "Your photo", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Fit)
+                FadedPhoto(file, "Your photo", Modifier.fillMaxWidth().height(200.dp))
             } else {
                 Silhouette(Color(paint), type == VehicleType.TWO_WHEELER)
             }

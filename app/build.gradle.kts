@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "0.3.0"
+        versionName = "0.3.1"
     }
 
     signingConfigs {
@@ -62,7 +62,6 @@ dependencies {
     implementation(libs.datastore)
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
-    implementation(libs.palette)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }

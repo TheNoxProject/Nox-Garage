@@ -1,12 +1,12 @@
 package com.noxproject.noxgarage.ui.screens.home
 
+import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -15,13 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.noxproject.noxgarage.data.db.VehicleType
 import com.noxproject.noxgarage.domain.weather.ConditionsEvaluator
 import com.noxproject.noxgarage.ui.components.Silhouette
@@ -32,7 +29,6 @@ import com.noxproject.noxgarage.ui.components.Screen
 import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.theme.Muted
 import com.noxproject.noxgarage.ui.theme.readable
-import java.io.File
 import java.util.Calendar
 
 @Composable
@@ -71,10 +67,7 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
             HudCard(border = accent.copy(alpha = 0.55f), onClick = { onOpen(vehicle.id) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (vehicle.mediaPath != null) {
-                        AsyncImage(
-                            File(vehicle.mediaPath), null, Modifier.size(72.dp).clip(RoundedCornerShape(4.dp)),
-                            contentScale = ContentScale.Crop,
-                        )
+                        FadedPhoto(vehicle.mediaPath, null, Modifier.size(width = 148.dp, height = 96.dp))
                     } else {
                         Silhouette(Color(vehicle.accentColor), vehicle.vehicleType == VehicleType.TWO_WHEELER, Modifier.width(96.dp))
                     }

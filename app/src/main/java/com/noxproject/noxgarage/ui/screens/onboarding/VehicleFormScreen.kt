@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
+import com.noxproject.noxgarage.ui.components.FadedPhoto
+import com.noxproject.noxgarage.domain.paint.PaintSampler
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.palette.graphics.Palette
-import coil.compose.AsyncImage
 import com.noxproject.noxgarage.data.db.Powertrain
 import com.noxproject.noxgarage.data.db.VehicleEntity
 import com.noxproject.noxgarage.data.db.VehicleType
@@ -36,14 +35,16 @@ import com.noxproject.noxgarage.ui.theme.NoxTheme
 import com.noxproject.noxgarage.ui.theme.PaintPresets
 import java.io.File
 
-/** Picks a preset-safe accent from a photo; dull or extreme colours keep the current choice. */
+/** The main colour of the vehicle in the photo. */
 private fun accentFrom(path: String): Int? {
-    val bitmap = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 8 }) ?: return null
-    val swatch = Palette.from(bitmap).generate().vibrantSwatch ?: return null
-    val (_, saturation, lightness) = swatch.hsl
-    if (saturation < 0.25f || lightness !in 0.2f..0.7f) return null
-    val hsl = swatch.hsl.copyOf().also { it[1] = minOf(it[1], 0.65f) }
-    return androidx.core.graphics.ColorUtils.HSLToColor(hsl)
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 200) sample *= 2
+    val bitmap = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    return PaintSampler.dominant(pixels, bitmap.width, bitmap.height)
 }
 
 @Composable
@@ -79,7 +80,7 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
             PaintPicker(accent) { accent = it }
 
             media?.let {
-                AsyncImage(File(it), "Vehicle photo", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop)
+                FadedPhoto(it, "Vehicle photo", Modifier.fillMaxWidth().height(220.dp))
             }
             media?.let { path ->
                 TextButton(onClick = { accentFrom(path)?.let { accent = it } }) { Text("Use colour from photo") }
