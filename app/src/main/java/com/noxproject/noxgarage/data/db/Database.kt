@@ -84,9 +84,6 @@ interface GarageDao {
 
     @Upsert suspend fun save(vehicle: VehicleEntity): Long
 
-    /** Never overwrites a photo the user has set in the meantime. */
-    @Query("UPDATE vehicles SET mediaPath = :path, photoCredit = :credit WHERE id = :id AND mediaPath IS NULL")
-    suspend fun attachPhoto(id: Long, path: String, credit: String): Int
     @Upsert suspend fun save(log: FuelLogEntity)
 
     @Query("UPDATE vehicles SET odometer = MAX(odometer, :odometer) WHERE id = :id")

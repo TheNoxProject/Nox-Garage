@@ -8,6 +8,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.unit.dp
+import com.noxproject.noxgarage.ui.components.fmt
+import com.noxproject.noxgarage.ui.theme.Warn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +47,7 @@ import java.util.Date
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     Screen("Settings", onBack) {
-        listOf("garage" to "Manage garage", "prices" to "Fuel prices & offline mode", "weather" to "Weather city", "about" to "About & credits")
+        listOf("garage" to "Manage garage", "prices" to "Fuel prices & offline mode", "weather" to "Weather", "about" to "About & credits")
             .forEach { (route, label) ->
                 HudCard(onClick = { onOpen(route) }) { Text(label, fontWeight = FontWeight.Bold) }
             }
@@ -86,8 +97,32 @@ fun GarageManageScreen(
 fun PricesScreen(vm: GarageViewModel, state: GarageState, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var picking by rememberSaveable { mutableStateOf(false) }
     val settings = state.settings
+    val city = state.city
+    fun refresh() {
+        status = "Downloading…"
+        vm.refreshPrices { error -> status = error?.let { "Couldn't download. $it" } ?: "Up to date" }
+    }
+    // Opening this screen with nothing saved tries straight away, so a failure is visible.
+    LaunchedEffect(Unit) { if (state.cities.isEmpty()) refresh() }
+
     Screen("Fuel prices", onBack) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(city?.let { "${it.name}, ${it.state}" } ?: "No city chosen", fontWeight = FontWeight.Bold)
+            IconButton(onClick = { picking = true }) { Icon(Icons.Filled.Edit, "Change city") }
+        }
+        city?.prices?.forEach { (kind, price) ->
+            HudCard {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    Text(if (kind == "cng" || kind == "lpg") kind.uppercase() else kind.replaceFirstChar { it.uppercase() })
+                    val unit = when (kind) { "cng" -> "/kg"; "lpg" -> "/cylinder"; else -> "/L" }
+                    Text("₹${price.price.fmt(2)}$unit", fontWeight = FontWeight.Bold)
+                }
+                Text("As of ${price.asOf}" + if (price.stale) " · old rate, check it" else "",
+                    color = if (price.stale) Warn else Muted, fontSize = 13.sp)
+            }
+        }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text("Offline Only Mode")
             Switch(settings.offlineOnly, { vm.setOfflineOnly(it) })
@@ -97,20 +132,27 @@ fun PricesScreen(vm: GarageViewModel, state: GarageState, onBack: () -> Unit) {
             else "Last download: " + DateFormat.getDateTimeInstance().format(Date(settings.priceFetchedAt)),
             color = Muted,
         )
-        OutlinedButton(enabled = !settings.offlineOnly, onClick = {
-            status = "Refreshing…"
-            vm.refreshPrices { status = if (it) "Updated" else "Couldn't update. Cached rates are kept." }
-        }) { Text("Refresh now") }
+        OutlinedButton(enabled = !settings.offlineOnly, onClick = { refresh() }) { Text("Refresh now") }
         if (status.isNotEmpty()) Text(status, color = Muted)
-
-        Text("City: ${state.city?.let { "${it.name}, ${it.state}" } ?: "not set"}", fontWeight = FontWeight.Bold)
-        Field(query, { query = it }, "Search city")
-        state.cities.filter { query.isNotBlank() && (it.name.contains(query, true) || it.state.contains(query, true)) }
-            .take(20)
-            .forEach { city ->
-                HudCard(onClick = { vm.setFuelCity(city.slug); query = "" }) { Text("${city.name}, ${city.state}") }
-            }
+        Text("Data from fuelrate.in", color = Muted, fontSize = 12.sp)
     }
+
+    if (picking) AlertDialog(
+        onDismissRequest = { picking = false },
+        title = { Text("Fuel city") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Field(query, { query = it }, "Search city or state")
+                if (state.cities.isEmpty()) Text("No city list yet. Close this and tap Refresh now.", color = Muted)
+                state.cities.filter { it.name.contains(query, true) || it.state.contains(query, true) }.forEach {
+                    TextButton(onClick = { vm.setFuelCity(it.slug); query = ""; picking = false }) {
+                        Text("${it.name}, ${it.state}")
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { picking = false }) { Text("Close") } },
+    )
 }
 
 @Composable
@@ -122,10 +164,6 @@ fun AboutScreen(onBack: () -> Unit) {
         HudCard(onClick = { uri.openUri(FuelRate.SITE) }) {
             Text("Fuel prices", fontWeight = FontWeight.Bold)
             Text("Data from fuelrate.in", color = Muted)
-        }
-        HudCard(onClick = { uri.openUri("https://en.wikipedia.org/") }) {
-            Text("Vehicle photos", fontWeight = FontWeight.Bold)
-            Text("Looked up on Wikipedia, from Wikimedia Commons. Each photo's author and licence are shown under it.", color = Muted)
         }
         HudCard {
             Text("Typeface", fontWeight = FontWeight.Bold)

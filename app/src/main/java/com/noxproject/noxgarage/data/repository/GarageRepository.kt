@@ -9,8 +9,6 @@ import com.noxproject.noxgarage.data.db.VehicleEntity
 import com.noxproject.noxgarage.data.network.FuelRate
 import com.noxproject.noxgarage.data.network.OpenMeteo
 import com.noxproject.noxgarage.data.network.Place
-import com.noxproject.noxgarage.data.network.Wikipedia
-import com.noxproject.noxgarage.data.network.httpGet
 import com.noxproject.noxgarage.data.network.httpText
 import com.noxproject.noxgarage.data.prefs.Prefs
 import kotlinx.coroutines.CancellationException
@@ -34,37 +32,6 @@ class GarageRepository(private val context: Context) {
     }
 
     private suspend fun offline() = prefs.settings.first().offlineOnly
-
-    /** Best effort: any failure, or Offline Only Mode, leaves the drawn silhouette in place. */
-    suspend fun fetchPhoto(vehicleId: Long, wikiTitle: String): Unit = withContext(Dispatchers.IO) {
-        if (offline()) return@withContext
-        try {
-            val summary = Wikipedia.parseSummary(httpText(Wikipedia.summaryUrl(wikiTitle)))
-            val url = summary.imageUrl ?: return@withContext
-            if (!Wikipedia.looksLikeVehicle(summary.description) || !Wikipedia.isFreeImage(url)) return@withContext
-            if (offline()) return@withContext
-            val credit = Wikipedia.parseCredit(httpText(Wikipedia.creditUrl(Wikipedia.fileName(url))))
-            if (offline()) return@withContext
-            val file = File(context.filesDir, "media_${UUID.randomUUID()}.jpg")
-            var saved = false
-            try {
-                fun download(from: String) = httpGet(from) { input -> file.outputStream().use { input.copyTo(it) } }
-                try {
-                    download(Wikipedia.larger(url))
-                } catch (e: Exception) {
-                    if (offline()) return@withContext
-                    download(url) // The original is smaller than the size asked for.
-                }
-                saved = dao.attachPhoto(vehicleId, file.absolutePath, credit) > 0
-            } finally {
-                if (!saved) file.delete()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The photo is optional.
-        }
-    }
 
     /** Null when offline, or when the search fails. */
     suspend fun searchPlaces(query: String): List<Place>? = withContext(Dispatchers.IO) {
@@ -124,21 +91,22 @@ class GarageRepository(private val context: Context) {
         }.getOrNull()
     }
 
-    /** At most one download a day, none in Offline Only mode. A failure keeps the old cache. */
-    suspend fun refreshPrices(force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+    /** At most one download a day, none in Offline Only mode. A failure keeps the old cache.
+     *  Returns null on success or when nothing was due, else why it failed. */
+    suspend fun refreshPrices(force: Boolean = false): String? = withContext(Dispatchers.IO) {
         val settings = prefs.settings.first()
         val now = System.currentTimeMillis()
-        val due = FuelRate.shouldFetch(settings.offlineOnly, settings.priceFetchedAt, now)
-        if (settings.offlineOnly || (!force && !due)) return@withContext false
+        if (settings.offlineOnly) return@withContext "Offline Only Mode is on."
+        if (!force && !FuelRate.shouldFetch(false, settings.priceFetchedAt, now)) return@withContext null
         try {
             val json = FuelRate.download()
-            require(FuelRate.parse(json).isNotEmpty())
+            require(FuelRate.parse(json).isNotEmpty()) { "No cities in the feed" }
             prefs.cacheFeed(json, now)
-            true
+            null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            false
+            "${e.javaClass.simpleName}: ${e.message.orEmpty().take(100)}"
         }
     }
 }

@@ -1,6 +1,5 @@
 package com.noxproject.noxgarage
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -26,7 +25,6 @@ import com.noxproject.noxgarage.ui.screens.cockpit.CockpitScreen
 import com.noxproject.noxgarage.ui.screens.cockpit.FillScreen
 import com.noxproject.noxgarage.ui.screens.home.HomeScreen
 import com.noxproject.noxgarage.ui.screens.onboarding.NameScreen
-import com.noxproject.noxgarage.ui.screens.onboarding.PickScreen
 import com.noxproject.noxgarage.ui.screens.onboarding.VehicleFormScreen
 import com.noxproject.noxgarage.ui.screens.onboarding.WelcomeScreen
 import com.noxproject.noxgarage.ui.screens.weather.WeatherScreen
@@ -71,24 +69,16 @@ private fun NoxNav() {
     NavHost(nav, startDestination = start) {
         composable("welcome") { WelcomeScreen(onStart = { nav.navigate("add") }) }
         composable("add") {
-            NameScreen(back) { name, paint -> nav.navigate("pick/$paint?name=${Uri.encode(name)}") }
-        }
-        composable(
-            "pick/{paint}?name={name}",
-            listOf(navArgument("paint") { type = NavType.IntType }, navArgument("name") { type = NavType.StringType }),
-        ) {
-            PickScreen(
-                vm, state, it.arguments!!.getString("name")!!, it.arguments!!.getInt("paint"), back,
-                onSaved = { id ->
-                    nav.navigate("home") { popUpTo(nav.graph.id) { inclusive = true } }
-                    nav.navigate("cockpit/$id")
-                },
-            )
+            NameScreen(vm, back) { id ->
+                nav.navigate("home") { popUpTo(nav.graph.id) { inclusive = true } }
+                nav.navigate("cockpit/$id")
+            }
         }
         composable("home") {
             HomeScreen(
                 state, onOpen = { nav.navigate("cockpit/$it") }, onSettings = { nav.navigate("settings") },
                 onWeather = { nav.navigate("weather") },
+                onPrices = { nav.navigate("prices") },
             )
         }
         composable("cockpit/{id}", listOf(idArg)) {

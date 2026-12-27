@@ -52,10 +52,14 @@ fun Silhouette(paint: Color, twoWheeler: Boolean, modifier: Modifier = Modifier)
                 wheel(78f); wheel(262f)
                 drawPath(bikeFrame, paint)
                 drawPath(bikeTank, paint)
+                drawPath(bikeFrame, Color(0xFF6A6A72), style = Stroke(1.5f))
+                drawPath(bikeTank, Color(0xFF6A6A72), style = Stroke(1.5f))
                 drawLine(paint, Offset(262f, 124f), Offset(214f, 48f), 9f, StrokeCap.Round)
                 drawLine(Color.White, Offset(214f, 48f), Offset(196f, 34f), 6f, StrokeCap.Round)
             } else {
                 drawPath(body, paint)
+                // An edge keeps black and very dark paints visible.
+                drawPath(body, Color(0xFF6A6A72), style = Stroke(1.5f))
                 drawPath(glass, Color(0xFF050507))
                 wheel(86f); wheel(260f)
             }

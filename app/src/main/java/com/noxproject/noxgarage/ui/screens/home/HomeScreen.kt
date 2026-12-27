@@ -31,11 +31,12 @@ import com.noxproject.noxgarage.ui.components.Readout
 import com.noxproject.noxgarage.ui.components.Screen
 import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.theme.Muted
+import com.noxproject.noxgarage.ui.theme.readable
 import java.io.File
 import java.util.Calendar
 
 @Composable
-fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit) {
+fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit, onPrices: () -> Unit) {
     val monthStart = Calendar.getInstance().apply {
         set(Calendar.DAY_OF_MONTH, 1)
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -57,8 +58,16 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
                 )
             }
         }
+        HudCard(onClick = onPrices) {
+            val city = state.city
+            val petrol = city?.prices?.get("petrol")
+            Text(
+                if (city == null || petrol == null) "Fuel prices: tap to set up"
+                else "Petrol ₹${petrol.price.fmt(2)} · ${city.name} · as of ${petrol.asOf}"
+            )
+        }
         state.active.forEach { vehicle ->
-            val accent = Color(vehicle.accentColor)
+            val accent = Color(vehicle.accentColor).readable()
             HudCard(border = accent.copy(alpha = 0.55f), onClick = { onOpen(vehicle.id) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (vehicle.mediaPath != null) {
@@ -67,7 +76,7 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
                             contentScale = ContentScale.Crop,
                         )
                     } else {
-                        Silhouette(accent, vehicle.vehicleType == VehicleType.TWO_WHEELER, Modifier.width(96.dp))
+                        Silhouette(Color(vehicle.accentColor), vehicle.vehicleType == VehicleType.TWO_WHEELER, Modifier.width(96.dp))
                     }
                     Column {
                         Text(vehicle.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)

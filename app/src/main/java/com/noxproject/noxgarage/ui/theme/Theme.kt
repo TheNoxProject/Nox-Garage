@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -37,6 +38,14 @@ val PaintPresets = listOf(
     "Pearl white" to 0xFFF4F4F1.toInt(),
 )
 
+/** Lightens very dark paints so text and borders stay visible on black. */
+fun Color.readable(): Color {
+    var color = this
+    var step = 0
+    while (color.luminance() < 0.14f && step++ < 20) color = lerp(color, Color.White, 0.08f)
+    return color
+}
+
 private fun TextStyle.saira() = copy(fontFamily = Saira)
 
 private val NoxType = Typography().run {
@@ -50,7 +59,8 @@ private val NoxType = Typography().run {
 }
 
 @Composable
-fun NoxTheme(accent: Color = Color(PaintPresets[0].second), content: @Composable () -> Unit) {
+fun NoxTheme(paint: Color = Color(PaintPresets[0].second), content: @Composable () -> Unit) {
+    val accent = paint.readable()
     val onAccent = if (accent.luminance() > 0.18f) Color.Black else Color.White
     val square = RoundedCornerShape(4.dp)
     MaterialTheme(

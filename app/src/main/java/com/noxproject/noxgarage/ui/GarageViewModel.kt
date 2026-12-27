@@ -30,7 +30,9 @@ data class GarageState(
     val reading: Reading? = null,
 ) {
     val active get() = vehicles.filterNot { it.archived }
+    /** Until one is picked, the weather city is used if the price feed lists it. */
     val city get() = cities.find { it.slug == settings.fuelCity }
+        ?: cities.find { settings.fuelCity == null && it.name.equals(settings.weatherCity, ignoreCase = true) }
     fun vehicle(id: Long) = vehicles.find { it.id == id }
     fun logsFor(id: Long) = logs.filter { it.vehicleId == id }
 }
@@ -63,12 +65,8 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.refreshWeather() }
     }
 
-    /** Saves first so the user never waits on the network; the photo arrives afterwards. */
-    fun addVehicle(vehicle: VehicleEntity, wikiTitle: String?, onSaved: (Long) -> Unit) = viewModelScope.launch {
-        val id = repo.saveVehicle(vehicle)
-        if (wikiTitle != null) viewModelScope.launch { repo.fetchPhoto(id, wikiTitle) }
-        onSaved(id)
-    }
+    fun addVehicle(vehicle: VehicleEntity, onSaved: (Long) -> Unit) =
+        viewModelScope.launch { onSaved(repo.saveVehicle(vehicle)) }
 
     fun searchPlaces(query: String, onDone: (List<Place>?) -> Unit) =
         viewModelScope.launch { onDone(repo.searchPlaces(query)) }
@@ -106,7 +104,7 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFuelCity(slug: String) = viewModelScope.launch { repo.prefs.setFuelCity(slug) }
 
-    fun refreshPrices(onDone: (Boolean) -> Unit) =
+    fun refreshPrices(onDone: (String?) -> Unit) =
         viewModelScope.launch { onDone(repo.refreshPrices(force = true)) }
 
     fun importMedia(uri: Uri, onDone: (String?) -> Unit) =

@@ -1,9 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
 import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -15,7 +12,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,7 +29,9 @@ import com.noxproject.noxgarage.data.db.VehicleEntity
 import com.noxproject.noxgarage.data.db.VehicleType
 import com.noxproject.noxgarage.ui.GarageViewModel
 import com.noxproject.noxgarage.ui.components.Field
+import com.noxproject.noxgarage.ui.components.PaintPicker
 import com.noxproject.noxgarage.ui.components.Screen
+import com.noxproject.noxgarage.ui.components.rememberPhotoPicker
 import com.noxproject.noxgarage.ui.theme.NoxTheme
 import com.noxproject.noxgarage.ui.theme.PaintPresets
 import java.io.File
@@ -59,11 +57,7 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
     var accent by rememberSaveable { mutableIntStateOf(existing?.accentColor ?: PaintPresets[0].second) }
     var media by rememberSaveable { mutableStateOf(existing?.mediaPath) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.importMedia(uri) { path -> media = path ?: media }
-    }
-    // A downloaded photo can arrive while this form is open.
-    LaunchedEffect(existing?.mediaPath) { if (media == null) media = existing?.mediaPath }
+    val pickPhoto = rememberPhotoPicker(vm) { media = it }
     val valid = name.isNotBlank()
 
     NoxTheme(Color(accent)) {
@@ -81,8 +75,8 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
             }
             Field(capacity, { capacity = it }, capacityLabel, number = true)
 
-            Text("Paint accent")
-            Chips(PaintPresets, PaintPresets.find { it.second == accent }, { it.first }) { accent = it.second }
+            Text("Paint colour")
+            PaintPicker(accent) { accent = it }
 
             media?.let {
                 AsyncImage(File(it), "Vehicle photo", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop)
@@ -90,9 +84,8 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
             media?.let { path ->
                 TextButton(onClick = { accentFrom(path)?.let { accent = it } }) { Text("Use colour from photo") }
             }
-            OutlinedButton(onClick = {
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) { Text(if (media == null) "Add photo or GIF (optional)" else "Change photo") }
+            OutlinedButton(onClick = pickPhoto) { Text(if (media == null) "Add photo or GIF" else "Change photo") }
+            if (media != null) TextButton(onClick = { media = null }) { Text("Remove photo") }
 
             Button(
                 enabled = valid,

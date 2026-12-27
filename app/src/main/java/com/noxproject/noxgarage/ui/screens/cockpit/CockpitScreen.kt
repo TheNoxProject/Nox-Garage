@@ -10,7 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import com.noxproject.noxgarage.ui.components.rememberPhotoPicker
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,11 +63,21 @@ fun CockpitScreen(
     val vehicle = state.vehicle(id) ?: return
     val logs = state.logsFor(id)
     var editingOdometer by remember { mutableStateOf(false) }
+    val pickPhoto = rememberPhotoPicker(vm) { vm.saveVehicle(vehicle.copy(mediaPath = it, photoCredit = null)) }
 
     NoxTheme(Color(vehicle.accentColor)) {
         val accent = MaterialTheme.colorScheme.primary
         Box(Modifier.fillMaxSize()) {
             Screen(vehicle.name, onBack) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onEdit) {
+                        Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                        Text("  Edit")
+                    }
+                    OutlinedButton(onClick = pickPhoto) {
+                        Text(if (vehicle.mediaPath == null) "Add photo" else "Change photo")
+                    }
+                }
                 val twoWheeler = vehicle.vehicleType == VehicleType.TWO_WHEELER
                 Text(
                     listOf(vehicle.model, vehicle.powertrain.label,
@@ -88,7 +104,7 @@ fun CockpitScreen(
                     if (vehicle.mediaPath != null) {
                         AsyncImage(File(vehicle.mediaPath), vehicle.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     } else {
-                        Silhouette(accent, twoWheeler)
+                        Silhouette(Color(vehicle.accentColor), twoWheeler)
                     }
                 }
                 vehicle.photoCredit?.let { Text("Photo: $it", color = Muted, fontSize = 11.sp) }
@@ -98,10 +114,8 @@ fun CockpitScreen(
                     color = if (vehicle.odometer > 0) Color.White else accent,
                     modifier = Modifier.fillMaxWidth().clickable { editingOdometer = true }.padding(vertical = 4.dp),
                 )
-                if (vehicle.capacity <= 0 || vehicle.mediaPath == null) {
-                    TextButton(onClick = onEdit) {
-                        Text(if (vehicle.capacity <= 0) "Add tank size and details" else "Use your own photo")
-                    }
+                if (vehicle.capacity <= 0) {
+                    TextButton(onClick = onEdit) { Text("Add tank size to see range") }
                 }
 
                 if (vehicle.powertrain == Powertrain.PETROL_CNG) {

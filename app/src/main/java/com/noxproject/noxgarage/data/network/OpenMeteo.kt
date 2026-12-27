@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.data.network
 
+import com.noxproject.noxgarage.domain.weather.Hour
 import com.noxproject.noxgarage.domain.weather.Reading
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -10,7 +11,7 @@ object OpenMeteo {
     fun forecastUrl(latitude: Double, longitude: Double) =
         "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
             "&current=temperature_2m,relative_humidity_2m,dew_point_2m,weather_code,visibility" +
-            "&hourly=precipitation_probability&forecast_days=2&timeformat=unixtime"
+            "&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=2&timeformat=unixtime"
 
     fun searchUrl(city: String) =
         "https://geocoding-api.open-meteo.com/v1/search?count=8&name=" + URLEncoder.encode(city, "UTF-8")
@@ -42,7 +43,23 @@ object OpenMeteo {
                 }
             }
         }
+        val hours = mutableListOf<Hour>()
+        if (times != null) {
+            val temps = hourly.optJSONArray("temperature_2m")
+            val codes = hourly.optJSONArray("weather_code")
+            for (i in 0 until times.length()) {
+                val time = times.getLong(i)
+                if (time <= now || hours.size >= 12) continue
+                hours += Hour(
+                    time,
+                    temps?.optDouble(i)?.takeIf { !it.isNaN() },
+                    if (chances == null || chances.isNull(i)) null else chances.optInt(i),
+                    if (codes == null || codes.isNull(i)) null else codes.optInt(i),
+                )
+            }
+        }
         return Reading(
+            hours = hours,
             temperature = number("temperature_2m"),
             humidity = number("relative_humidity_2m"),
             dewPoint = number("dew_point_2m"),
