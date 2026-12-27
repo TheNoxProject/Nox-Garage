@@ -41,7 +41,7 @@ class ConditionsTest {
     @Test fun forecastHandlesNullsAndTakesThreeHourRain() {
         // Made-up figures in the API's shape.
         val json = """{"current":{"temperature_2m":14.0,"dew_point_2m":12.0,"visibility":null},
-            "hourly":{"time":[0,3600,7200,10800,14400],"precipitation_probability":[90,10,null,60,99]}}"""
+            "hourly":{"time":[0,3600,7200,10800,18000],"precipitation_probability":[90,10,null,60,99]}}"""
         val result = OpenMeteo.parseForecast(json, 3700)
         assertNull(result.visibility)
         assertEquals(60, result.rainChance)
