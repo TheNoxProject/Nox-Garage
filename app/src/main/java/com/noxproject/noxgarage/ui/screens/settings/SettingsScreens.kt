@@ -48,7 +48,7 @@ import java.util.Date
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     Screen("Settings", onBack) {
-        listOf("garage" to "Manage garage", "prices" to "Fuel prices & offline mode", "weather" to "Weather", "alarms" to "Alarms", "lock" to "App lock", "backup" to "Backup & restore", "about" to "About & credits")
+        listOf("garage" to "Manage garage", "prices" to "Fuel prices & offline mode", "weather" to "Weather", "units" to "Units & reminders", "alarms" to "Alarms", "lock" to "App lock", "backup" to "Backup & restore", "about" to "About & credits")
             .forEach { (route, label) ->
                 HudCard(onClick = { onOpen(route) }) { Text(label, fontWeight = FontWeight.Bold) }
             }

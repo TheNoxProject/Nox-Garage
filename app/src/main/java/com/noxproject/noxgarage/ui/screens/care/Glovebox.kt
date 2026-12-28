@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.care
 
+import com.noxproject.noxgarage.ui.components.LocalUnits
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,12 +32,13 @@ import com.noxproject.noxgarage.ui.toFill
 @Composable
 fun Glovebox(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity) {
     val box = state.care.gloveboxes.find { it.vehicleId == vehicle.id } ?: GloveboxEntity(vehicle.id)
+    val units = LocalUnits.current
     var editing by remember { mutableStateOf(false) }
 
     OutlinedButton(onClick = { editing = true }) { Text("Edit glovebox") }
     HudCard {
         Spec("Fuel", vehicle.powertrain.label)
-        Spec("Tank / battery", if (vehicle.capacity > 0) "${vehicle.capacity.fmt()} ${vehicle.powertrain.fuels.first().unit}" else "—")
+        Spec("Tank / battery", if (vehicle.capacity > 0) vehicle.powertrain.fuels.first().unit.let { "${units.quantity(vehicle.capacity, it).fmt()} ${units.volume(it)}" } else "—")
         Spec("Tyre PSI, front", box.frontPsi.ifBlank { "—" })
         Spec("Tyre PSI, rear", box.rearPsi.ifBlank { "—" })
         Spec("Engine oil", box.oil.ifBlank { "—" })
@@ -53,7 +55,7 @@ fun Glovebox(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity) {
     val average = if (vehicle.powertrain.fuels.size > 1) null
     else MileageEngine.compute(logs.map { it.toFill() }).rangeAverage
     val rate = logs.filter { it.fuel == fuel }.maxByOrNull { it.date }?.rate
-        ?: fuel.feedKey?.let { state.city?.prices?.get(it)?.price }
+        ?: fuel.feedKey?.takeIf { units.currency == "₹" }?.let { state.city?.prices?.get(it)?.price }
     var distance by remember { mutableStateOf("") }
     HudCard {
         Text("Trip estimate", fontWeight = FontWeight.Bold)
@@ -61,13 +63,17 @@ fun Glovebox(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity) {
             if (vehicle.powertrain.fuels.size > 1) "Not available for two-fuel vehicles." else "Log two fills to unlock this.",
             color = Muted,
         ) else {
-            Field(distance, { distance = it }, "Distance (km)", number = true)
+            Field(distance, { distance = it }, "Distance (${units.distance})", number = true)
             distance.toDoubleOrNull()?.let { km ->
-                val quantity = km / average
-                Text("${quantity.fmt()} ${fuel.unit}" + (rate?.let { " · about ₹${(quantity * it).fmt(0)}" } ?: ""))
+                // [km] is in the shown unit; convert before using the metric average.
+                val quantity = km * (if (units.miles) 1.609344 else 1.0) / average
+                Text("${units.quantity(quantity, fuel.unit).fmt()} ${units.volume(fuel.unit)}" +
+                    (rate?.let { " · about ${units.money(quantity * it)}" } ?: ""))
             }
         }
     }
+
+    DossierCard(state, vehicle, box)
 
     if (editing) {
         var draft by remember { mutableStateOf(box) }

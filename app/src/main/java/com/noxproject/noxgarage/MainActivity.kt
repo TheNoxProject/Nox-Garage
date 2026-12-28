@@ -1,5 +1,8 @@
 package com.noxproject.noxgarage
 
+import com.noxproject.noxgarage.ui.components.LocalUnits
+import androidx.compose.runtime.CompositionLocalProvider
+import com.noxproject.noxgarage.ui.screens.settings.UnitsScreen
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -88,7 +91,9 @@ class MainActivity : ComponentActivity() {
         val pages = rememberSaveableStateHolder()
         when {
             salt == null || hash == null || unlocked || wasOff ->
-                pages.SaveableStateProvider("app") { NoxNav() }
+                pages.SaveableStateProvider("app") {
+                    CompositionLocalProvider(LocalUnits provides state.settings.units) { NoxNav() }
+                }
             else -> LockScreen(salt, hash, state.settings.biometric) { unlocked = true }
         }
     }
@@ -180,6 +185,7 @@ private fun NoxNav() {
         }
         composable("prices") { PricesScreen(vm, state, back) }
         composable("about") { AboutScreen(back) }
+        composable("units") { UnitsScreen(vm, state, back) }
         composable("alarms") { AlarmsScreen(back) }
         composable("lock") { LockSettingsScreen(vm, state, back) }
         composable("backup") {

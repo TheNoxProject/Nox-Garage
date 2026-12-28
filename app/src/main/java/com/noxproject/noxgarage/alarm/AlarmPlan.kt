@@ -8,18 +8,18 @@ import java.time.ZoneId
 data class Ring(val code: Int, val at: Long, val title: String, val text: String)
 
 object AlarmPlan {
-    val leadDays = listOf(30, 7, 0)
     private val time = LocalTime.of(9, 0)
 
     /** Future rings only, at 9 in the morning local time. */
-    fun rings(vehicleId: Long, kindIndex: Int, kind: String, vehicle: String, dueDay: Long, now: Long, zone: ZoneId): List<Ring> =
-        leadDays.mapIndexedNotNull { i, lead ->
+    fun rings(vehicleId: Long, kindIndex: Int, kind: String, vehicle: String, dueDay: Long, now: Long, zone: ZoneId,
+              leadDays: Collection<Int> = listOf(30, 7)): List<Ring> =
+        (leadDays + 0).distinct().sortedDescending().take(10).mapIndexedNotNull { i, lead ->
             val at = LocalDate.ofEpochDay(dueDay - lead).atTime(time).atZone(zone).toInstant().toEpochMilli()
             if (at <= now) null else Ring(
                 code = (vehicleId * 100 + kindIndex * 10 + i).toInt(),
                 at = at,
                 title = "$kind · $vehicle",
-                text = when (lead) { 0 -> "Due today"; else -> "Due in $lead days" },
+                text = when (lead) { 0 -> "Due today"; 1 -> "Due tomorrow"; else -> "Due in $lead days" },
             )
         }
 }

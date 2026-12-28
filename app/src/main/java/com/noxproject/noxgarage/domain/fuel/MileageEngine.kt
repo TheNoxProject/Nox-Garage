@@ -86,8 +86,8 @@ object MileageEngine {
     private fun ratio(top: Double, bottom: Double): Double? =
         if (top > 0 && bottom > 0) top / bottom else null
 
-    fun odometerWarning(entered: Int, previous: Int?): String? =
-        if (previous != null && entered < previous) "Lower than the last reading ($previous km). Check it."
+    fun odometerWarning(entered: Int, previous: Int?, unit: String = "km"): String? =
+        if (previous != null && entered < previous) "Lower than the last reading ($previous $unit). Check it."
         else null
 
     /** Given the two fields the user typed last, fill in the third. */

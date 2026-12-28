@@ -1,8 +1,8 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
+import com.noxproject.noxgarage.ui.components.LocalUnits
+import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.components.FadedPhoto
-import com.noxproject.noxgarage.domain.paint.PaintSampler
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -35,26 +35,16 @@ import com.noxproject.noxgarage.ui.theme.NoxTheme
 import com.noxproject.noxgarage.ui.theme.PaintPresets
 import java.io.File
 
-/** The main colour of the vehicle in the photo. */
-private fun accentFrom(path: String): Int? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 200) sample *= 2
-    val bitmap = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-    val pixels = IntArray(bitmap.width * bitmap.height)
-    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-    return PaintSampler.dominant(pixels, bitmap.width, bitmap.height)
-}
-
 @Composable
 fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () -> Unit, onBack: (() -> Unit)?) {
+    val units = LocalUnits.current
+    val tankUnit = existing?.powertrain?.fuels?.first()?.unit ?: "L"
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var model by rememberSaveable { mutableStateOf(existing?.model ?: "") }
     var type by rememberSaveable { mutableStateOf(existing?.vehicleType ?: VehicleType.TWO_WHEELER) }
     var power by rememberSaveable { mutableStateOf(existing?.powertrain ?: Powertrain.PETROL) }
-    var odometer by rememberSaveable { mutableStateOf(existing?.odometer?.takeIf { it > 0 }?.toString() ?: "") }
-    var capacity by rememberSaveable { mutableStateOf(existing?.capacity?.takeIf { it > 0 }?.toString() ?: "") }
+    var odometer by rememberSaveable { mutableStateOf(existing?.odometer?.takeIf { it > 0 }?.let { units.distance(it).toString() } ?: "") }
+    var capacity by rememberSaveable { mutableStateOf(existing?.capacity?.takeIf { it > 0 }?.let { units.quantity(it, tankUnit).let { q -> if (units.volume(tankUnit) == tankUnit) q.toString() else q.fmt(2) } } ?: "") }
     var accent by rememberSaveable { mutableIntStateOf(existing?.accentColor ?: PaintPresets[0].second) }
     var media by rememberSaveable { mutableStateOf(existing?.mediaPath) }
 
@@ -67,23 +57,20 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
             Field(model, { model = it }, "Model / year")
             Chips(VehicleType.entries, type, { it.label }) { type = it }
             Chips(Powertrain.entries, power, { it.label }) { power = it }
-            Field(odometer, { odometer = it.filter(Char::isDigit) }, "Current odometer (km)", number = true)
+            Field(odometer, { odometer = it.filter(Char::isDigit) }, "Current odometer (${units.distance})", number = true)
             val capacityLabel = when (power) {
                 Powertrain.ELECTRIC -> "Battery capacity (kWh)"
                 Powertrain.CNG -> "CNG capacity (kg)"
                 Powertrain.PETROL_CNG -> "Petrol tank (L)"
-                else -> "Tank capacity (L)"
+                else -> "Tank capacity (${units.volume("L")})"
             }
             Field(capacity, { capacity = it }, capacityLabel, number = true)
 
             Text("Paint colour")
-            PaintPicker(accent) { accent = it }
+            PaintPicker(accent, media) { accent = it }
 
             media?.let {
                 FadedPhoto(it, "Vehicle photo", Modifier.fillMaxWidth().height(220.dp))
-            }
-            media?.let { path ->
-                TextButton(onClick = { accentFrom(path)?.let { accent = it } }) { Text("Use colour from photo") }
             }
             OutlinedButton(onClick = pickPhoto) { Text(if (media == null) "Add photo or GIF" else "Change photo") }
             if (media != null) TextButton(onClick = { media = null }) { Text("Remove photo") }
@@ -96,8 +83,8 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
                         VehicleEntity(
                             id = existing?.id ?: 0,
                             name = name.trim(), vehicleType = type, model = model.trim(),
-                            odometer = odometer.toIntOrNull() ?: 0, powertrain = power,
-                            capacity = capacity.toDoubleOrNull() ?: 0.0,
+                            odometer = units.km(odometer, existing?.odometer) ?: 0, powertrain = power,
+                            capacity = capacity.toDoubleOrNull()?.let { units.toMetric(it, power.fuels.first().unit) } ?: 0.0,
                             accentColor = accent, mediaPath = media,
                             sortOrder = existing?.sortOrder ?: Int.MAX_VALUE,
                             archived = existing?.archived ?: false,

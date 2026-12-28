@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui
 
+import com.noxproject.noxgarage.domain.units.Units
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -55,7 +56,7 @@ data class GarageState(
         ?: cities.find { settings.fuelCity == null && it.name.equals(settings.weatherCity, ignoreCase = true) }
     fun dues(vehicle: VehicleEntity, today: Long): List<Pair<CareKind, Due>> =
         care.compliance.filter { it.vehicleId == vehicle.id }.mapNotNull { item ->
-            CareEngine.due(item.dueDay, item.dueKm, today, vehicle.odometer)?.let { item.kind to it }
+            CareEngine.due(item.dueDay, item.dueKm, today, vehicle.odometer, settings.soonDays)?.let { item.kind to it }
         }.sortedBy { it.first }
     fun vehicle(id: Long) = vehicles.find { it.id == id }
     fun logsFor(id: Long) = logs.filter { it.vehicleId == id }
@@ -123,6 +124,8 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
     fun renew(entry: ServiceLogEntity, next: ComplianceEntity, noteIds: List<Long>) =
         viewModelScope.launch { repo.renew(entry, next, noteIds) }
 
+    fun setUnits(units: Units) = viewModelScope.launch { repo.prefs.setUnits(units) }
+    fun setLeadDays(days: Set<Int>) = viewModelScope.launch { repo.prefs.setLeadDays(days) }
     fun setAlarm(key: String, on: Boolean) = viewModelScope.launch { repo.prefs.setAlarm(key, on) }
     fun setLock(salt: String?, hash: String?) = viewModelScope.launch { repo.prefs.setLock(salt, hash) }
     fun setBiometric(value: Boolean) = viewModelScope.launch { repo.prefs.setBiometric(value) }

@@ -1,5 +1,8 @@
 package com.noxproject.noxgarage.ui.components
 
+import android.graphics.BitmapFactory
+import com.noxproject.noxgarage.domain.paint.PaintSampler
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +41,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.noxproject.noxgarage.ui.theme.PaintPresets
 
+/** The main colour of the vehicle in the photo. */
+private fun accentFrom(path: String): Int? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 200) sample *= 2
+    val bitmap = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    return PaintSampler.dominant(pixels, bitmap.width, bitmap.height)
+}
+
 private fun hsvOf(color: Int) = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }
 
 /** Reports the position inside the box as fractions, and keeps the page from scrolling meanwhile. */
@@ -57,7 +72,7 @@ private fun DragPad(modifier: Modifier, onPick: (Float, Float) -> Unit, draw: @C
 
 /** Any colour: a shade square, a hue bar, a hex box, and a few shortcuts. */
 @Composable
-fun PaintPicker(color: Int, onChange: (Int) -> Unit) {
+fun PaintPicker(color: Int, photo: String? = null, onChange: (Int) -> Unit) {
     // Hue is kept here because it is lost once a colour turns grey or black.
     var keptHue by rememberSaveable { mutableFloatStateOf(hsvOf(color)[0]) }
     var typed by rememberSaveable { mutableStateOf<String?>(null) }
@@ -107,6 +122,9 @@ fun PaintPicker(color: Int, onChange: (Int) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        OutlinedButton(enabled = photo != null, onClick = {
+            photo?.let(::accentFrom)?.let { keptHue = hsvOf(it)[0]; typed = null; onChange(it) }
+        }) { Text(if (photo == null) "Add a photo to pick its colour" else "Pick colour from photo") }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             val shortcuts = PaintPresets.map { it.first to it.second } +
                 ("Black" to Color(0xFF15151A).toArgb())

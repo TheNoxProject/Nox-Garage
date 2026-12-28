@@ -81,16 +81,24 @@ class GarageRepository(private val context: Context) {
     suspend fun setOdometer(id: Long, odometer: Int) = dao.setOdometer(id, odometer)
 
     suspend fun deleteVehicle(vehicle: VehicleEntity) {
+        val receipts = fuelLogs.first().filter { it.vehicleId == vehicle.id }.mapNotNull { it.receiptPath }
         dao.deleteVehicle(vehicle.id)
+        receipts.forEach { File(it).delete() }
         vehicle.mediaPath?.let { File(it).delete() }
     }
 
     suspend fun saveLog(log: FuelLogEntity) {
+        val replaced = fuelLogs.first().find { it.id == log.id }?.receiptPath
         dao.save(log)
+        if (replaced != null && replaced != log.receiptPath) File(replaced).delete()
         dao.raiseOdometer(log.vehicleId, log.odometer)
     }
 
-    suspend fun deleteLog(id: Long) = dao.deleteLog(id)
+    suspend fun deleteLog(id: Long) {
+        val receipt = fuelLogs.first().find { it.id == id }?.receiptPath
+        dao.deleteLog(id)
+        receipt?.let { File(it).delete() }
+    }
 
     /** Copies a picked image into app storage so it survives without the original. */
     suspend fun importMedia(uri: Uri): String? = withContext(Dispatchers.IO) {
@@ -163,13 +171,14 @@ class GarageRepository(private val context: Context) {
 
     /** Every future ring for due dates whose alarm is on. Archived vehicles stay quiet. */
     suspend fun rings(now: Long, zone: ZoneId): List<Ring> {
-        val on = prefs.settings.first().alarms
+        val settings = prefs.settings.first()
+        val on = settings.alarms
         val active = vehicles.first().filterNot { it.archived }.associateBy { it.id }
         return compliance.first().flatMap { item ->
             val vehicle = active[item.vehicleId]
             val day = item.dueDay
             if (vehicle == null || day == null || "${item.vehicleId}:${item.kind.name}" !in on) emptyList()
-            else AlarmPlan.rings(vehicle.id, item.kind.ordinal, item.kind.label, vehicle.name, day, now, zone)
+            else AlarmPlan.rings(vehicle.id, item.kind.ordinal, item.kind.label, vehicle.name, day, now, zone, settings.leadDays)
         }
     }
 

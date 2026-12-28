@@ -88,7 +88,7 @@ fun AlarmsScreen(onBack: () -> Unit) {
     val gate = rememberNotificationGate()
     var status by remember { mutableStateOf("") }
     Screen("Alarms", onBack) {
-        Text("Switch an alarm on under a due date on a vehicle's page. It rings at 9 am, 30 days before, 7 days before and on the day.")
+        Text("Switch an alarm on under a due date on a vehicle's page. It rings at 9 am on the due date, and on the warning days chosen under Units & reminders.")
         Text("Distance limits can't ring an alarm, because the app only knows the odometer when you enter it.", color = Muted)
         OutlinedButton(onClick = {
             gate {

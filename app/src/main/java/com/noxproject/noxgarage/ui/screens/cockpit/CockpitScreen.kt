@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.cockpit
 
+import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,6 +66,7 @@ fun CockpitScreen(
 ) {
     val vehicle = state.vehicle(id) ?: return
     val logs = state.logsFor(id)
+    val units = LocalUnits.current
     var editingOdometer by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var logKind by rememberSaveable { mutableStateOf(0) }
@@ -94,7 +96,7 @@ fun CockpitScreen(
                 val twoWheeler = vehicle.vehicleType == VehicleType.TWO_WHEELER
                 Text(
                     listOf(vehicle.model, vehicle.powertrain.label,
-                        if (vehicle.capacity > 0) "${vehicle.capacity.fmt()} ${vehicle.powertrain.fuels.first().unit}" else "")
+                        if (vehicle.capacity > 0) vehicle.powertrain.fuels.first().unit.let { "${units.quantity(vehicle.capacity, it).fmt()} ${units.volume(it)}" } else "")
                         .filter { it.isNotBlank() }.joinToString(" · "),
                     color = Muted,
                 )
@@ -111,7 +113,7 @@ fun CockpitScreen(
                 }
                 vehicle.photoCredit?.let { Text("Photo: $it", color = Muted, fontSize = 11.sp) }
                 Text(
-                    if (vehicle.odometer > 0) "${vehicle.odometer} km" else "Add odometer reading",
+                    if (vehicle.odometer > 0) units.distanceText(vehicle.odometer) else "Add odometer reading",
                     fontSize = if (vehicle.odometer > 0) 36.sp else 20.sp, fontWeight = FontWeight.ExtraBold,
                     color = if (vehicle.odometer > 0) Color.White else accent,
                     modifier = Modifier.fillMaxWidth().clickable { editingOdometer = true }.padding(vertical = 4.dp),
@@ -138,28 +140,29 @@ fun CockpitScreen(
                         if (vehicle.powertrain == Powertrain.PETROL_CNG) {
                             val cost = MileageEngine.combinedCostPerKm(logs.map { it.toFill() })
                             HudCard(border = accent) {
-                                Readout("Combined fuel cost", cost?.let { "₹${it.fmt(2)}/km" } ?: "—",
+                                Readout("Combined fuel cost", cost?.let { "${units.money(units.perDistance(it), 2)}/${units.distance}" } ?: "—",
                                     hint = "Per-fuel mileage is hidden: the odometer can't be split between fuels")
                             }
                         } else {
                             val fuel = vehicle.powertrain.fuels.first()
-                            val unit = "km/${fuel.unit}"
+                            val unit = units.economyUnit(fuel.unit)
+                            fun shown(value: Double) = units.economy(value, fuel.unit)
                             val stats = MileageEngine.compute(logs.map { it.toFill() })
                             HudCard(border = accent) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Readout("Full-to-full", stats.fullToFull?.fmt() ?: "—", Modifier.weight(1f), unit)
-                                    Readout("Rolling", stats.rolling?.fmt() ?: "—", Modifier.weight(1f),
-                                        if (stats.rolling != null) "over ${stats.rollingDistance} km" else unit)
-                                    Readout("MID claimed", stats.midLatest?.fmt() ?: "—", Modifier.weight(1f),
+                                    Readout("Full-to-full", stats.fullToFull?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f), unit)
+                                    Readout("Rolling", stats.rolling?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f),
+                                        if (stats.rolling != null) "over ${units.distanceText(stats.rollingDistance)}" else unit)
+                                    Readout("MID claimed", stats.midLatest?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f),
                                         stats.midOffset?.let {
-                                            "${if (it >= 0) "+" else ""}${it.fmt()} ${if (it >= 0) "optimistic" else "pessimistic"}"
+                                            "${if (it >= 0) "+" else ""}${shown(it).fmt()} ${if (it >= 0) "optimistic" else "pessimistic"}"
                                         } ?: unit)
                                 }
                             }
                             HudCard {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Readout("Fuel cost", stats.costPerKm?.let { "₹${it.fmt(2)}" } ?: "—", Modifier.weight(1f), "per km")
-                                    Readout("Est. range", stats.rangeAverage?.takeIf { vehicle.capacity > 0 }?.let { "${(it * vehicle.capacity).fmt(0)} km" } ?: "—",
+                                    Readout("Fuel cost", stats.costPerKm?.let { units.money(units.perDistance(it), 2) } ?: "—", Modifier.weight(1f), "per ${units.distance}")
+                                    Readout("Est. range", stats.rangeAverage?.takeIf { vehicle.capacity > 0 }?.let { units.distanceText((it * vehicle.capacity).toInt()) } ?: "—",
                                         Modifier.weight(1f), when {
                                             vehicle.capacity <= 0 -> "add tank size"
                                             fuel == FuelKind.ELECTRIC -> "full charge"
@@ -169,6 +172,7 @@ fun CockpitScreen(
                             }
                         }
 
+                        AllInCost(state, vehicle)
                         ComplianceCards(vm, state, vehicle, today, onRenew = { renewing = it })
                         PartsSection(vm, state, vehicle, today)
                     }
@@ -180,11 +184,11 @@ fun CockpitScreen(
                             logs.forEach { log ->
                                 HudCard(onClick = { onFill(log.id) }) {
                                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                        Text("${log.odometer} km", fontWeight = FontWeight.Bold)
-                                        Text("₹${log.amount.fmt(0)}", fontWeight = FontWeight.Bold)
+                                        Text(units.distanceText(log.odometer), fontWeight = FontWeight.Bold)
+                                        Text(units.money(log.amount), fontWeight = FontWeight.Bold)
                                     }
                                     Text(
-                                        "${DateFormat.getDateInstance().format(Date(log.date))} · ${log.quantity.fmt(2)} ${log.fuel.unit}" +
+                                        "${DateFormat.getDateInstance().format(Date(log.date))} · ${units.quantity(log.quantity, log.fuel.unit).fmt(2)} ${units.volume(log.fuel.unit)}" +
                                             " · ${if (log.isFull) "Full" else "Partial"}" +
                                             if (log.missedPrevious) " · missed fill before" else "",
                                         color = Muted, fontSize = 13.sp,
@@ -220,17 +224,17 @@ fun CockpitScreen(
         editingMod?.let { ModDialog(vm, it) { editingMod = null } }
 
         if (editingOdometer) {
-            var text by remember { mutableStateOf(if (vehicle.odometer > 0) vehicle.odometer.toString() else "") }
+            var text by remember { mutableStateOf(if (vehicle.odometer > 0) units.distance(vehicle.odometer).toString() else "") }
             AlertDialog(
                 onDismissRequest = { editingOdometer = false },
                 title = { Text("Update odometer") },
                 text = {
-                    Field(text, { text = it.filter(Char::isDigit) }, "km", number = true,
-                        supporting = text.toIntOrNull()?.let { MileageEngine.odometerWarning(it, vehicle.odometer) })
+                    Field(text, { text = it.filter(Char::isDigit) }, units.distance, number = true,
+                        supporting = text.toIntOrNull()?.let { MileageEngine.odometerWarning(it, units.distance(vehicle.odometer), units.distance) })
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        text.toIntOrNull()?.let { vm.setOdometer(id, it) }
+                        units.km(text, vehicle.odometer)?.let { vm.setOdometer(id, it) }
                         editingOdometer = false
                     }) { Text("Save") }
                 },

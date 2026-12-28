@@ -13,8 +13,8 @@ Without them the build is debug-signed with a throwaway key, so a new APK cannot
 ## Phases
 1. Garage, fuel and charging log, mileage engine, FuelRate and OpenFuel prices, weather
 2. Service, PUC, insurance, notebook, mods, glovebox
-3. Alarms (opt-in per reminder), calendar, app lock, backup and restore (current)
-4. PDF dossier, units, polish
+3. Alarms (opt-in per reminder), calendar, app lock, backup and restore
+4. PDF dossier, units, polish (current)
 5. 3D viewer
 
 ## Credits

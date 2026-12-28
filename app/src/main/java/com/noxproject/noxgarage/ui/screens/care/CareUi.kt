@@ -1,5 +1,8 @@
 package com.noxproject.noxgarage.ui.screens.care
 
+import com.noxproject.noxgarage.ui.components.LocalUnits
+import com.noxproject.noxgarage.domain.fuel.MileageEngine
+import com.noxproject.noxgarage.ui.toFill
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -138,11 +141,29 @@ private fun addToCalendar(context: Context, title: String, day: Long) {
 
 @Composable
 fun CareReadouts(dues: List<Pair<CareKind, Due>>) {
+    val units = LocalUnits.current
     val health = CareEngine.health(dues.map { it.second })
     val next = dues.minByOrNull { it.second.daysLeft ?: Long.MAX_VALUE }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Readout("Health", health?.toString() ?: "—", Modifier.weight(1f), if (health == null) "add due dates" else "out of 100")
-        Readout("Next due", next?.first?.label ?: "—", Modifier.weight(2f), next?.second?.text())
+        Readout("Next due", next?.first?.label ?: "—", Modifier.weight(2f), next?.second?.text(units))
+    }
+}
+
+/** Fuel plus servicing and mods, over the distance covered since the first logged fill. */
+@Composable
+fun AllInCost(state: GarageState, vehicle: VehicleEntity) {
+    val units = LocalUnits.current
+    val logs = state.logsFor(vehicle.id)
+    val fuel = MileageEngine.compute(logs.map { it.toFill() }).costPerKm ?: return
+    val distance = logs.maxOf { it.odometer } - logs.minOf { it.odometer }
+    if (distance <= 0) return
+    val since = logs.minOf { it.date } / 86_400_000L
+    val extras = state.care.services.filter { it.vehicleId == vehicle.id && it.day >= since }.sumOf { it.cost } +
+        state.care.mods.filter { it.vehicleId == vehicle.id && it.day >= since }.sumOf { it.price }
+    HudCard {
+        Readout("All-in cost", units.money(units.perDistance(fuel + extras / distance), 2),
+            hint = "per ${units.distance}: fuel, service and mods since your first fill")
     }
 }
 
@@ -150,20 +171,21 @@ fun CareReadouts(dues: List<Pair<CareKind, Due>>) {
 fun ComplianceCards(
     vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity, today: Long, onRenew: (CareKind) -> Unit,
 ) {
+    val units = LocalUnits.current
     var editing by remember { mutableStateOf<CareKind?>(null) }
     val gate = rememberNotificationGate()
     val context = LocalContext.current
     val items = state.care.compliance.filter { it.vehicleId == vehicle.id }.associateBy { it.kind }
     CareKind.entries.forEach { kind ->
         val item = items[kind]
-        val due = item?.let { CareEngine.due(it.dueDay, it.dueKm, today, vehicle.odometer) }
+        val due = item?.let { CareEngine.due(it.dueDay, it.dueKm, today, vehicle.odometer, state.settings.soonDays) }
         HudCard(border = due?.urgency?.color ?: Muted.copy(alpha = 0.3f)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(kind.label, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { editing = kind }) { Text(if (item == null) "Set due date" else "Change") }
             }
-            if (due != null) Text(due.text(), color = due.urgency.color)
-            item?.dueDay?.let { Text("Due ${dayText(it)}" + (item.dueKm?.let { km -> " or $km km" } ?: ""), color = Muted, fontSize = 13.sp) }
+            if (due != null) Text(due.text(units), color = due.urgency.color)
+            item?.dueDay?.let { Text("Due ${dayText(it)}" + (item.dueKm?.let { km -> " or ${units.distanceText(km)}" } ?: ""), color = Muted, fontSize = 13.sp) }
             val day = item?.dueDay
             if (day != null) {
                 val key = "${vehicle.id}:${kind.name}"
@@ -181,10 +203,10 @@ fun ComplianceCards(
     editing?.let { kind ->
         val item = items[kind]
         var day by remember(kind) { mutableStateOf(item?.dueDay) }
-        var km by remember(kind) { mutableStateOf(item?.dueKm?.toString() ?: "") }
-        FormDialog("${kind.label} due", { editing = null }, { vm.save(ComplianceEntity(vehicle.id, kind, day, km.toIntOrNull())) }) {
+        var km by remember(kind) { mutableStateOf(item?.dueKm?.let { units.distance(it).toString() } ?: "") }
+        FormDialog("${kind.label} due", { editing = null }, { vm.save(ComplianceEntity(vehicle.id, kind, day, units.km(km, item?.dueKm))) }) {
             DateButton("Due date", day) { day = it }
-            if (kind == CareKind.SERVICE) Field(km, { km = it.filter(Char::isDigit) }, "Or at odometer (km)", number = true)
+            if (kind == CareKind.SERVICE) Field(km, { km = it.filter(Char::isDigit) }, "Or at odometer (${units.distance})", number = true)
         }
     }
 }
@@ -194,10 +216,11 @@ fun ComplianceCards(
 fun RenewDialog(
     vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity, kind: CareKind, today: Long, onDone: () -> Unit,
 ) {
+    val units = LocalUnits.current
     val bike = vehicle.vehicleType == VehicleType.TWO_WHEELER
     val old = state.care.compliance.find { it.vehicleId == vehicle.id && it.kind == kind }
     val notes = state.care.notes.filter { it.vehicleId == vehicle.id }
-    var odometer by remember { mutableStateOf(vehicle.odometer.takeIf { it > 0 }?.toString() ?: "") }
+    var odometer by remember { mutableStateOf(vehicle.odometer.takeIf { it > 0 }?.let { units.distance(it).toString() } ?: "") }
     var cost by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var nextDay by remember {
@@ -211,7 +234,7 @@ fun RenewDialog(
     }
     var nextKm by remember {
         mutableStateOf(
-            if (kind == CareKind.SERVICE && vehicle.odometer > 0) (vehicle.odometer + if (bike) 5000 else 10000).toString() else ""
+            if (kind == CareKind.SERVICE && vehicle.odometer > 0) units.distance(vehicle.odometer + if (bike) 5000 else 10000).toString() else ""
         )
     }
     var picked by remember { mutableStateOf(notes.filter { it.done }.map { it.id }.toSet()) }
@@ -220,20 +243,20 @@ fun RenewDialog(
         val done = if (kind == CareKind.SERVICE) notes.filter { it.id in picked } else emptyList()
         vm.renew(
             ServiceLogEntity(
-                vehicleId = vehicle.id, kind = kind, day = today, odometer = odometer.toIntOrNull() ?: 0,
+                vehicleId = vehicle.id, kind = kind, day = today, odometer = units.km(odometer, vehicle.odometer) ?: 0,
                 cost = cost.toDoubleOrNull() ?: 0.0,
                 note = (listOf(note.trim()) + done.map { it.text }).filter { it.isNotEmpty() }.joinToString("; "),
             ),
-            ComplianceEntity(vehicle.id, kind, nextDay, nextKm.toIntOrNull()),
+            ComplianceEntity(vehicle.id, kind, nextDay, units.km(nextKm)),
             done.map { it.id },
         )
     }) {
-        Field(cost, { cost = it }, "Cost (₹)", number = true)
-        Field(odometer, { odometer = it.filter(Char::isDigit) }, "Odometer (km)", number = true)
+        Field(cost, { cost = it }, "Cost (${units.currency})", number = true)
+        Field(odometer, { odometer = it.filter(Char::isDigit) }, "Odometer (${units.distance})", number = true)
         Field(note, { note = it }, "Note")
         DateButton("Next due", nextDay) { nextDay = it }
         if (kind == CareKind.SERVICE) {
-            Field(nextKm, { nextKm = it.filter(Char::isDigit) }, "Or at odometer (km)", number = true)
+            Field(nextKm, { nextKm = it.filter(Char::isDigit) }, "Or at odometer (${units.distance})", number = true)
             if (notes.isNotEmpty()) Text("Done from your notebook", color = Muted)
             notes.forEach { item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,6 +270,7 @@ fun RenewDialog(
 
 @Composable
 fun PartsSection(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity, today: Long) {
+    val units = LocalUnits.current
     var editing by remember { mutableStateOf<PartKind?>(null) }
     val parts = state.care.parts.filter { it.vehicleId == vehicle.id }.associateBy { it.kind }
     PartKind.entries.forEach { kind ->
@@ -265,22 +289,23 @@ fun PartsSection(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity
         val part = parts[kind]
         val tyre = kind == PartKind.TYRE
         var day by remember(kind) { mutableStateOf<Long?>(part?.installedDay ?: today) }
-        var at by remember(kind) { mutableStateOf((part?.installedKm ?: vehicle.odometer).toString()) }
+        var at by remember(kind) { mutableStateOf(units.distance(part?.installedKm ?: vehicle.odometer).toString()) }
         var months by remember(kind) { mutableStateOf((part?.lifeMonths ?: if (tyre) 60 else 48).toString()) }
-        var km by remember(kind) { mutableStateOf((part?.lifeKm ?: if (tyre) 40000 else 0).toString()) }
+        var km by remember(kind) { mutableStateOf(units.distance(part?.lifeKm ?: if (tyre) 40000 else 0).toString()) }
         FormDialog(kind.label, { editing = null }, {
-            vm.save(PartEntity(vehicle.id, kind, day ?: today, at.toIntOrNull() ?: 0, months.toIntOrNull() ?: 0, km.toIntOrNull() ?: 0))
+            vm.save(PartEntity(vehicle.id, kind, day ?: today, units.km(at, part?.installedKm) ?: 0, months.toIntOrNull() ?: 0, units.km(km, part?.lifeKm) ?: 0))
         }) {
             DateButton("Fitted on", day) { day = it }
             Field(at, { at = it.filter(Char::isDigit) }, "Odometer when fitted", number = true)
             Field(months, { months = it.filter(Char::isDigit) }, "Expected life (months)", number = true)
-            Field(km, { km = it.filter(Char::isDigit) }, "Expected life (km, 0 to ignore)", number = true)
+            Field(km, { km = it.filter(Char::isDigit) }, "Expected life (${units.distance}, 0 to ignore)", number = true)
         }
     }
 }
 
 @Composable
 fun ServiceHistory(vm: GarageViewModel, state: GarageState, vehicleId: Long) {
+    val units = LocalUnits.current
     var deleting by remember { mutableStateOf<ServiceLogEntity?>(null) }
     val entries = state.care.services.filter { it.vehicleId == vehicleId }
     if (entries.isEmpty()) Text("No service or renewals logged yet.", color = Muted)
@@ -288,9 +313,9 @@ fun ServiceHistory(vm: GarageViewModel, state: GarageState, vehicleId: Long) {
         HudCard(onClick = { deleting = entry }) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text(entry.kind.label, fontWeight = FontWeight.Bold)
-                Text("₹${entry.cost.fmt(0)}", fontWeight = FontWeight.Bold)
+                Text(units.money(entry.cost), fontWeight = FontWeight.Bold)
             }
-            Text(dayText(entry.day) + if (entry.odometer > 0) " · ${entry.odometer} km" else "", color = Muted, fontSize = 13.sp)
+            Text(dayText(entry.day) + if (entry.odometer > 0) " · ${units.distanceText(entry.odometer)}" else "", color = Muted, fontSize = 13.sp)
             if (entry.note.isNotBlank()) Text(entry.note, color = Muted, fontSize = 13.sp)
         }
     }
@@ -302,6 +327,7 @@ fun ModList(
     vm: GarageViewModel, state: GarageState, vehicleId: Long, today: Long,
     onEdit: (ModEntity) -> Unit, onAdd: () -> Unit,
 ) {
+    val units = LocalUnits.current
     var deleting by remember { mutableStateOf<ModEntity?>(null) }
     val mods = state.care.mods.filter { it.vehicleId == vehicleId }
     OutlinedButton(onClick = onAdd) { Text("Add mod or part") }
@@ -309,9 +335,9 @@ fun ModList(
         HudCard(onClick = { onEdit(mod) }) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text(mod.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                Text("₹${mod.price.fmt(0)}", fontWeight = FontWeight.Bold)
+                Text(units.money(mod.price), fontWeight = FontWeight.Bold)
             }
-            Text(dayText(mod.day) + if (mod.odometer > 0) " · ${mod.odometer} km" else "", color = Muted, fontSize = 13.sp)
+            Text(dayText(mod.day) + if (mod.odometer > 0) " · ${units.distanceText(mod.odometer)}" else "", color = Muted, fontSize = 13.sp)
             mod.warrantyDay?.let {
                 Text(if (it < today) "Warranty ended ${dayText(it)}" else "Warranty till ${dayText(it)}",
                     color = if (it < today) Muted else Urgency.OK.color, fontSize = 13.sp)
@@ -324,18 +350,19 @@ fun ModList(
 
 @Composable
 fun ModDialog(vm: GarageViewModel, mod: ModEntity, onDone: () -> Unit) {
+    val units = LocalUnits.current
     var name by remember { mutableStateOf(mod.name) }
     var price by remember { mutableStateOf(if (mod.price > 0) mod.price.fmt(0) else "") }
-    var odometer by remember { mutableStateOf(mod.odometer.takeIf { it > 0 }?.toString() ?: "") }
+    var odometer by remember { mutableStateOf(mod.odometer.takeIf { it > 0 }?.let { units.distance(it).toString() } ?: "") }
     var day by remember { mutableStateOf(mod.day) }
     var warranty by remember { mutableStateOf(mod.warrantyDay) }
     FormDialog("Mod or part", onDone, {
         vm.save(mod.copy(name = name.trim(), price = price.toDoubleOrNull() ?: 0.0,
-            odometer = odometer.toIntOrNull() ?: 0, day = day, warrantyDay = warranty))
+            odometer = units.km(odometer, mod.odometer) ?: 0, day = day, warrantyDay = warranty))
     }, canSave = name.isNotBlank()) {
         Field(name, { name = it }, "Name")
-        Field(price, { price = it }, "Price (₹)", number = true)
-        Field(odometer, { odometer = it.filter(Char::isDigit) }, "Fitted at (km)", number = true)
+        Field(price, { price = it }, "Price (${units.currency})", number = true)
+        Field(odometer, { odometer = it.filter(Char::isDigit) }, "Fitted at (${units.distance})", number = true)
         DateButton("Fitted on", day) { day = it ?: day }
         DateButton("Warranty till", warranty) { warranty = it }
     }

@@ -114,7 +114,7 @@ fun NameScreen(vm: GarageViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Un
             }
             OutlinedButton(onClick = pickPhoto) { Text(if (file == null) "Add your own photo (optional)" else "Change photo") }
             Text("Paint colour", color = Muted)
-            PaintPicker(paint) { paint = it }
+            PaintPicker(paint, photo) { paint = it }
             BigButton("Park it in my garage", enabled = name.isNotBlank() && !saving) {
                 saving = true
                 vm.addVehicle(

@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.weather
 
+import com.noxproject.noxgarage.ui.components.LocalUnits
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -104,7 +105,10 @@ fun WeatherScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, onBa
 
                 Line(if (twoWheeler) "Visor mist" else "Windscreen mist",
                     when (now.mist) { Mist.HIGH -> "High"; Mist.LIGHT -> "Light"; Mist.NONE -> "Low" }, now.mist != Mist.NONE)
-                val visibility = reading.visibility?.let { "${(it / 1000).fmt()} km" } ?: "no data"
+                val units = LocalUnits.current
+                val visibility = reading.visibility?.let {
+                    "${(it / if (units.miles) 1609.344 else 1000.0).fmt()} ${units.distance}"
+                } ?: "no data"
                 Line("Visibility", (if (now.fog) "Fog · " else "") + visibility, now.fog)
                 Line("Rain, next 3 hours", reading.rainChance?.let { "$it%" } ?: "no data", now.rain)
                 Line("Humidity", reading.humidity?.let { "${it.fmt(0)}%" } ?: "no data", false)

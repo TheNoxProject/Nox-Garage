@@ -23,7 +23,7 @@ class NoxApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            combine(repository.vehicles, repository.compliance, repository.prefs.settings.map { it.alarms }.distinctUntilChanged()) { v, c, a ->
+            combine(repository.vehicles, repository.compliance, repository.prefs.settings.map { it.alarms to it.leadDays }.distinctUntilChanged()) { v, c, a ->
                 Triple(v.map { Triple(it.id, it.name, it.archived) }, c, a)
             }.distinctUntilChanged().collect { runCatching { Alarms.sync(this@NoxApp) } }
         }

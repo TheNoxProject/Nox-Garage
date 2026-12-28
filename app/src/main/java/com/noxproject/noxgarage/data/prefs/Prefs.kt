@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.data.prefs
 
+import com.noxproject.noxgarage.domain.units.Units
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -31,7 +32,12 @@ data class Settings(
     val pinSalt: String? = null,
     val pinHash: String? = null,
     val biometric: Boolean = false,
-)
+    val units: Units = Units(),
+    /** Days of warning before a due date; the date itself always counts. */
+    val leadDays: Set<Int> = setOf(30, 7),
+) {
+    val soonDays: Long get() = (leadDays.maxOrNull() ?: 0).toLong()
+}
 
 class Prefs(private val context: Context) {
     private val offline = booleanPreferencesKey("offline_only")
@@ -49,6 +55,16 @@ class Prefs(private val context: Context) {
     private val pinSalt = stringPreferencesKey("pin_salt")
     private val pinHash = stringPreferencesKey("pin_hash")
     private val biometric = booleanPreferencesKey("biometric")
+    private val miles = booleanPreferencesKey("miles")
+    private val gallons = booleanPreferencesKey("gallons")
+    private val currency = stringPreferencesKey("currency")
+    private val lead = stringSetPreferencesKey("lead_days")
+
+    suspend fun setUnits(units: Units) {
+        context.store.edit { it[miles] = units.miles; it[gallons] = units.gallons; it[currency] = units.currency }
+    }
+
+    suspend fun setLeadDays(days: Set<Int>) { context.store.edit { it[lead] = days.map(Int::toString).toSet() } }
 
     suspend fun setAlarm(key: String, on: Boolean) {
         context.store.edit { it[alarms] = if (on) it[alarms].orEmpty() + key else it[alarms].orEmpty() - key }
@@ -69,6 +85,8 @@ class Prefs(private val context: Context) {
         return JSONObject().put("offlineOnly", s.offlineOnly).put("fuelCity", s.fuelCity)
             .put("weatherCity", s.weatherCity).put("latitude", s.latitude).put("longitude", s.longitude)
             .put("alarms", JSONArray(s.alarms.toList()))
+            .put("miles", s.units.miles).put("gallons", s.units.gallons).put("currency", s.units.currency)
+            .put("leadDays", JSONArray(s.leadDays.toList()))
     }
 
     suspend fun imported(json: JSONObject) {
@@ -81,6 +99,11 @@ class Prefs(private val context: Context) {
                 it[lon] = json.getDouble("longitude")
             } else { it.remove(place); it.remove(lat); it.remove(lon) }
             it.remove(forecast); it.remove(forecastAt)
+            it[miles] = json.optBoolean("miles", false)
+            it[gallons] = json.optBoolean("gallons", false)
+            it[currency] = json.optString("currency", "₹")
+            val days = json.optJSONArray("leadDays")
+            if (days == null) it.remove(lead) else it[lead] = (0 until days.length()).map { i -> days.getInt(i).toString() }.toSet()
             val list = json.optJSONArray("alarms")
             it[alarms] = if (list == null) emptySet() else (0 until list.length()).map { i -> list.getString(i) }.toSet()
         }
@@ -91,6 +114,8 @@ class Prefs(private val context: Context) {
             it[offline] ?: false, it[city], it[feed], it[fetched] ?: 0,
             it[place], it[lat], it[lon], it[forecast], it[forecastAt] ?: 0, it[districts],
             it[alarms] ?: emptySet(), it[pinSalt], it[pinHash], it[biometric] ?: false,
+            Units(it[miles] ?: false, it[gallons] ?: false, it[currency] ?: "₹"),
+            it[lead]?.map { days -> days.toInt() }?.toSet() ?: setOf(30, 7),
         )
     }
 

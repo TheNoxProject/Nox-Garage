@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.components
 
+import com.noxproject.noxgarage.domain.units.Units
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,9 @@ import androidx.compose.ui.unit.sp
 import com.noxproject.noxgarage.ui.theme.Charcoal
 import com.noxproject.noxgarage.ui.theme.Muted
 import java.util.Locale
+
+/** How figures are shown, chosen in Settings. */
+val LocalUnits = compositionLocalOf { Units() }
 
 fun Double.fmt(decimals: Int = 1): String = String.format(Locale.US, "%.${decimals}f", this)
 

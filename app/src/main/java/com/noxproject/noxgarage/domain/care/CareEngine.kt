@@ -1,13 +1,14 @@
 package com.noxproject.noxgarage.domain.care
 
+import com.noxproject.noxgarage.domain.units.Units
 import java.time.LocalDate
 
 enum class Urgency { OK, SOON, OVERDUE }
 
 data class Due(val urgency: Urgency, val daysLeft: Long?, val kmLeft: Int?) {
-    fun text(): String = listOfNotNull(
+    fun text(units: Units = Units()): String = listOfNotNull(
         daysLeft?.let { if (it < 0) "${-it} days overdue" else if (it == 0L) "due today" else "$it days left" },
-        kmLeft?.let { if (it < 0) "${-it} km over" else "$it km left" },
+        kmLeft?.let { if (it < 0) "${units.distance(-it)} ${units.distance} over" else "${units.distance(it)} ${units.distance} left" },
     ).joinToString(" · ")
 }
 
@@ -16,13 +17,13 @@ object CareEngine {
     const val SOON_KM = 500
 
     /** Null when nothing is set. Dates are epoch days; whichever limit is hit first wins. */
-    fun due(dueDay: Long?, dueKm: Int?, today: Long, odometer: Int): Due? {
+    fun due(dueDay: Long?, dueKm: Int?, today: Long, odometer: Int, soonDays: Long = SOON_DAYS): Due? {
         val days = dueDay?.let { it - today }
         val km = if (dueKm != null && odometer > 0) dueKm - odometer else null
         if (days == null && km == null) return null
         val urgency = when {
             (days != null && days < 0) || (km != null && km < 0) -> Urgency.OVERDUE
-            (days != null && days <= SOON_DAYS) || (km != null && km <= SOON_KM) -> Urgency.SOON
+            (days != null && days <= soonDays) || (km != null && km <= SOON_KM) -> Urgency.SOON
             else -> Urgency.OK
         }
         return Due(urgency, days, km)

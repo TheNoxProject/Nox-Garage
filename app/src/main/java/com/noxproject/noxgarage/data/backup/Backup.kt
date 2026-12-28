@@ -19,6 +19,9 @@ class Backup(private val context: Context, private val database: NoxDatabase) {
     // Vehicles first: the other tables refer to them.
     private val tables = listOf("vehicles", "fuel_logs", "compliance", "service_logs", "notebook", "mods", "parts", "glovebox")
 
+    /** Columns that point at a stored picture. */
+    private val files = mapOf("vehicles" to "mediaPath", "fuel_logs" to "receiptPath")
+
     fun export(uri: Uri, settings: JSONObject) {
         val db = database.openHelper.readableDatabase
         val data = JSONObject().put("app", "nox-garage").put("schema", db.version).put("settings", settings)
@@ -38,10 +41,10 @@ class Backup(private val context: Context, private val database: NoxDatabase) {
                                 else -> row.put(name, cursor.getString(i))
                             }
                         }
-                        if (table == "vehicles" && row.has("mediaPath")) {
-                            val file = File(row.getString("mediaPath"))
+                        files[table]?.takeIf { row.has(it) }?.let { column ->
+                            val file = File(row.getString(column))
                             if (file.isFile) media += file
-                            row.put("mediaPath", file.name)
+                            row.put(column, file.name)
                         }
                         rows.put(row)
                     }
@@ -122,7 +125,7 @@ class Backup(private val context: Context, private val database: NoxDatabase) {
                             is Number -> values.put(key, value.toDouble())
                             is String -> values.put(
                                 key,
-                                if (table == "vehicles" && key == "mediaPath") File(context.filesDir, File(value).name).absolutePath
+                                if (files[table] == key) File(context.filesDir, File(value).name).absolutePath
                                 else value,
                             )
                         }

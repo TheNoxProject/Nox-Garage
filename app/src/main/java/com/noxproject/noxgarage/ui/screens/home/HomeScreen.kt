@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.home
 
+import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
     val activeIds = state.active.map { it.id }.toSet()
+    val units = LocalUnits.current
     val today = LocalDate.now()
     val firstDay = today.withDayOfMonth(1).toEpochDay()
     val spend = state.logs.filter { it.vehicleId in activeIds && it.date >= monthStart }.sumOf { it.amount } +
@@ -53,13 +55,13 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
 
     Screen("Nox Garage", null) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Readout("This month's spend", "₹${spend.fmt(0)}")
+            Readout("This month's spend", units.money(spend))
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
         }
         if (nearest != null) {
             val (vehicle, item) = nearest
             HudCard(border = item.second.urgency.color, onClick = { onOpen(vehicle.id) }) {
-                Text("${item.first.label} · ${vehicle.name}: ${item.second.text()}")
+                Text("${item.first.label} · ${vehicle.name}: ${item.second.text(units)}")
             }
         }
         val headline = state.reading?.let { ConditionsEvaluator.evaluate(it).headline(false) }
@@ -97,7 +99,7 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
                         }
                         Text(vehicle.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         if (vehicle.model.isNotBlank()) Text(vehicle.model, color = Muted)
-                        Text(if (vehicle.odometer > 0) "${vehicle.odometer} km" else "No reading yet", color = accent, fontWeight = FontWeight.Bold)
+                        Text(if (vehicle.odometer > 0) units.distanceText(vehicle.odometer) else "No reading yet", color = accent, fontWeight = FontWeight.Bold)
                     }
                 }
             }
