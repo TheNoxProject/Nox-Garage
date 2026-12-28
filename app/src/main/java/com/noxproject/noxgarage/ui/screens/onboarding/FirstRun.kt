@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
+import com.noxproject.noxgarage.i18n.tr
+import com.noxproject.noxgarage.ui.components.LanguagePicker
 import com.noxproject.noxgarage.R
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -49,30 +51,31 @@ import com.noxproject.noxgarage.ui.theme.PaintPresets
 import com.noxproject.noxgarage.ui.theme.Soft
 
 @Composable
-fun WelcomeScreen(onStart: () -> Unit) {
+fun WelcomeScreen(onLanguage: (Boolean) -> Unit, onStart: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
         // Scrolls only on very small screens or large text; the button never moves off the page.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             Text("NOX GARAGE", color = Muted, fontSize = 14.sp, letterSpacing = 6.sp)
+            LanguagePicker(onLanguage)
             Image(
-                painterResource(R.drawable.ic_launcher_art), null, Modifier.fillMaxWidth().height(110.dp),
+                painterResource(R.drawable.ic_launcher_art), null, Modifier.fillMaxWidth().height(84.dp),
                 contentScale = ContentScale.Crop,
             )
             Column {
-                Text("YOUR RIDE,", fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
-                Text("READ LIKE A COCKPIT.", color = accent, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text(tr("YOUR RIDE,", "आपकी गाड़ी की,"), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text(tr("ALWAYS LOOKED AFTER.", "हमेशा अच्छी देखभाल।"), color = accent, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
             }
             Column {
-                Feature("MILEAGE", "Full and partial fills, cost per km")
-                Feature("FUEL PRICE", "Daily rates for your city or district")
-                Feature("WEATHER", "Rain, fog, mist and heat before you leave")
-                Feature("RENEWALS", "Service, PUC and insurance, with alarms")
-                Feature("GLOVEBOX", "Vehicle numbers, mods and mechanic notes")
-                Feature("PRIVATE", "Records stay on this phone, with app lock")
+                Feature(tr("MILEAGE", "माइलेज"), tr("Fuel record and cost per km", "तेल का हिसाब और हर km का खर्च"))
+                Feature(tr("FUEL PRICE", "तेल का भाव"), tr("Daily rates for your city or district", "आपके शहर या ज़िले का रोज़ का भाव"))
+                Feature(tr("WEATHER", "मौसम"), tr("Rain, fog, mist and heat before you leave", "निकलने से पहले बारिश, कोहरा, धुंध और गर्मी"))
+                Feature(tr("RENEWALS", "तारीखें"), tr("Service, PUC (pollution check) and insurance, with alarms", "सर्विस, PUC (प्रदूषण जाँच) और बीमा, अलार्म के साथ"))
+                Feature(tr("DETAILS", "कागज़ात"), tr("Vehicle numbers, changes and notes for the mechanic", "गाड़ी के नंबर, बदलाव और मिस्त्री के लिए नोट"))
+                Feature(tr("PRIVATE", "निजी"), tr("Records stay on this phone, with app lock", "रिकॉर्ड इसी फ़ोन में, ऐप लॉक के साथ"))
             }
         }
-        BigButton("Open the garage", onClick = onStart)
+        BigButton(tr("Start", "शुरू करें"), onClick = onStart)
     }
 }
 
@@ -98,8 +101,8 @@ fun NameScreen(vm: GarageViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Un
 
     NoxTheme(Color(paint)) {
         Screen(null, onBack) {
-            Text("WHAT DO YOU\nDRIVE OR RIDE?", fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold)
-            Field(name, { name = it }, "Car or bike name, e.g. Swift")
+            Text(tr("WHAT DO YOU\nDRIVE OR RIDE?", "आप कौन सी गाड़ी\nचलाते हैं?"), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold)
+            Field(name, { name = it }, tr("Car or bike name, e.g. Swift", "कार या बाइक का नाम, जैसे Swift"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 VehicleType.entries.forEach { FilterChip(type == it, { type = it }, { Text(it.label) }) }
             }
@@ -108,14 +111,14 @@ fun NameScreen(vm: GarageViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Un
             }
             val file = photo
             if (file != null) {
-                FadedPhoto(file, "Your photo", Modifier.fillMaxWidth().height(200.dp))
+                FadedPhoto(file, tr("Your photo", "आपकी फ़ोटो"), Modifier.fillMaxWidth().height(200.dp))
             } else {
                 Silhouette(Color(paint), type == VehicleType.TWO_WHEELER)
             }
-            OutlinedButton(onClick = pickPhoto) { Text(if (file == null) "Add your own photo (optional)" else "Change photo") }
-            Text("Paint colour", color = Muted)
+            OutlinedButton(onClick = pickPhoto) { Text(if (file == null) tr("Add your own photo (optional)", "अपनी फ़ोटो लगाएँ (ज़रूरी नहीं)") else tr("Change photo", "फ़ोटो बदलें")) }
+            Text(tr("Paint colour", "गाड़ी का रंग"), color = Muted)
             PaintPicker(paint, photo) { paint = it }
-            BigButton("Park it in my garage", enabled = name.isNotBlank() && !saving) {
+            BigButton(tr("Add my vehicle", "गाड़ी जोड़ें"), enabled = name.isNotBlank() && !saving) {
                 saving = true
                 vm.addVehicle(
                     VehicleEntity(

@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.data.db
 
+import com.noxproject.noxgarage.i18n.tr
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
@@ -15,21 +16,40 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
-enum class VehicleType(val label: String) { TWO_WHEELER("2-Wheeler"), FOUR_WHEELER("4-Wheeler") }
+enum class VehicleType {
+    TWO_WHEELER, FOUR_WHEELER;
 
-enum class FuelKind(val label: String, val unit: String, val feedKey: String?) {
-    PETROL("Petrol", "L", "petrol"),
-    DIESEL("Diesel", "L", "diesel"),
-    CNG("CNG", "kg", "cng"),
-    ELECTRIC("Electric", "kWh", null),
+    val label get() = if (this == TWO_WHEELER) tr("2-Wheeler", "दोपहिया") else tr("4-Wheeler", "चार पहिया")
 }
 
-enum class Powertrain(val label: String, val fuels: List<FuelKind>) {
-    PETROL("Petrol", listOf(FuelKind.PETROL)),
-    DIESEL("Diesel", listOf(FuelKind.DIESEL)),
-    CNG("CNG", listOf(FuelKind.CNG)),
-    ELECTRIC("EV", listOf(FuelKind.ELECTRIC)),
-    PETROL_CNG("Petrol + CNG", listOf(FuelKind.PETROL, FuelKind.CNG)),
+enum class FuelKind(val unit: String, val feedKey: String?) {
+    PETROL("L", "petrol"),
+    DIESEL("L", "diesel"),
+    CNG("kg", "cng"),
+    ELECTRIC("kWh", null);
+
+    val label get() = when (this) {
+        PETROL -> tr("Petrol", "पेट्रोल")
+        DIESEL -> tr("Diesel", "डीज़ल")
+        CNG -> tr("CNG (gas)", "CNG (गैस)")
+        ELECTRIC -> tr("Electric", "बिजली")
+    }
+}
+
+enum class Powertrain(val fuels: List<FuelKind>) {
+    PETROL(listOf(FuelKind.PETROL)),
+    DIESEL(listOf(FuelKind.DIESEL)),
+    CNG(listOf(FuelKind.CNG)),
+    ELECTRIC(listOf(FuelKind.ELECTRIC)),
+    PETROL_CNG(listOf(FuelKind.PETROL, FuelKind.CNG));
+
+    val label get() = when (this) {
+        PETROL -> tr("Petrol", "पेट्रोल")
+        DIESEL -> tr("Diesel", "डीज़ल")
+        CNG -> tr("CNG (gas)", "CNG (गैस)")
+        ELECTRIC -> tr("EV (electric)", "EV (बिजली वाली)")
+        PETROL_CNG -> tr("Petrol + CNG", "पेट्रोल + CNG")
+    }
 }
 
 // Enums are stored by name (Room's built-in handling).

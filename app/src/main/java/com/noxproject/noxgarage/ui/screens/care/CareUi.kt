@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.screens.care
 
+import com.noxproject.noxgarage.i18n.tr
+import com.noxproject.noxgarage.i18n.Lang
 import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.domain.fuel.MileageEngine
 import com.noxproject.noxgarage.ui.toFill
@@ -67,7 +69,7 @@ import java.time.format.DateTimeFormatter
 val Urgency.color: Color
     get() = when (this) { Urgency.OK -> Color(0xFF46B57C); Urgency.SOON -> Warn; Urgency.OVERDUE -> Color(0xFFE0525C) }
 
-fun dayText(day: Long): String = LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("d MMM yyyy"))
+fun dayText(day: Long): String = LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("d MMM yyyy", Lang.locale))
 
 @Composable
 fun Tabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
@@ -81,16 +83,16 @@ fun Tabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
 fun DateButton(label: String, day: Long?, onPick: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("$label: ${day?.let(::dayText) ?: "not set"}")
+        Text("$label: ${day?.let(::dayText) ?: tr("not set", "तय नहीं")}")
     }
     if (open) {
         val picker = rememberDatePickerState(day?.let { it * 86_400_000L })
         DatePickerDialog(
             onDismissRequest = { open = false },
             confirmButton = {
-                TextButton(onClick = { onPick(picker.selectedDateMillis?.let { it / 86_400_000L }); open = false }) { Text("OK") }
+                TextButton(onClick = { onPick(picker.selectedDateMillis?.let { it / 86_400_000L }); open = false }) { Text(tr("OK", "ठीक है")) }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(tr("Cancel", "रहने दें")) } },
         ) { DatePicker(picker) }
     }
 }
@@ -109,8 +111,8 @@ fun FormDialog(
                 content()
             }
         },
-        confirmButton = { TextButton(enabled = canSave, onClick = { onSave(); onDismiss() }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = canSave, onClick = { onSave(); onDismiss() }) { Text(tr("Save", "सेव करें")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "रहने दें")) } },
     )
 }
 
@@ -118,9 +120,9 @@ fun FormDialog(
 fun ConfirmDelete(what: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete $what?") },
-        confirmButton = { TextButton(onClick = { onDelete(); onDismiss() }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep") } },
+        title = { Text(tr("Delete $what?", "${what} मिटाएँ?")) },
+        confirmButton = { TextButton(onClick = { onDelete(); onDismiss() }) { Text(tr("Delete", "मिटाएँ")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Keep", "रहने दें")) } },
     )
 }
 
@@ -135,7 +137,7 @@ private fun addToCalendar(context: Context, title: String, day: Long) {
     try {
         context.startActivity(event)
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "No calendar app found", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("No calendar app found", "फ़ोन में कोई कैलेंडर ऐप नहीं मिला"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -145,8 +147,8 @@ fun CareReadouts(dues: List<Pair<CareKind, Due>>) {
     val health = CareEngine.health(dues.map { it.second })
     val next = dues.minByOrNull { it.second.daysLeft ?: Long.MAX_VALUE }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Readout("Health", health?.toString() ?: "—", Modifier.weight(1f), if (health == null) "add due dates" else "out of 100")
-        Readout("Next due", next?.first?.label ?: "—", Modifier.weight(2f), next?.second?.text(units))
+        Readout(tr("Condition", "गाड़ी की हालत"), health?.toString() ?: "—", Modifier.weight(1f), if (health == null) tr("add due dates", "तारीखें जोड़ें") else tr("out of 100", "100 में से"))
+        Readout(tr("Next due", "अगली तारीख"), next?.first?.label ?: "—", Modifier.weight(2f), next?.second?.text(units))
     }
 }
 
@@ -162,8 +164,8 @@ fun AllInCost(state: GarageState, vehicle: VehicleEntity) {
     val extras = state.care.services.filter { it.vehicleId == vehicle.id && it.day >= since }.sumOf { it.cost } +
         state.care.mods.filter { it.vehicleId == vehicle.id && it.day >= since }.sumOf { it.price }
     HudCard {
-        Readout("All-in cost", units.money(units.perDistance(fuel + extras / distance), 2),
-            hint = "per ${units.distance}: fuel, service and mods since your first fill")
+        Readout(tr("Total cost", "कुल खर्च"), units.money(units.perDistance(fuel + extras / distance), 2),
+            hint = tr("per ${units.distance}: fuel, service and changes since your first fill", "हर ${units.distance}: पहली भराई से तेल, सर्विस और बदलाव"))
     }
 }
 
@@ -182,20 +184,20 @@ fun ComplianceCards(
         HudCard(border = due?.urgency?.color ?: Muted.copy(alpha = 0.3f)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(kind.label, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { editing = kind }) { Text(if (item == null) "Set due date" else "Change") }
+                TextButton(onClick = { editing = kind }) { Text(if (item == null) tr("Set due date", "तारीख डालें") else tr("Change", "बदलें")) }
             }
             if (due != null) Text(due.text(units), color = due.urgency.color)
-            item?.dueDay?.let { Text("Due ${dayText(it)}" + (item.dueKm?.let { km -> " or ${units.distanceText(km)}" } ?: ""), color = Muted, fontSize = 13.sp) }
+            item?.dueDay?.let { Text(tr("Due ", "आखिरी तारीख ") + dayText(it) + (item.dueKm?.let { km -> tr(" or ", " या ") + units.distanceText(km) } ?: ""), color = Muted, fontSize = 13.sp) }
             val day = item?.dueDay
             if (day != null) {
                 val key = "${vehicle.id}:${kind.name}"
                 val on = key in state.settings.alarms
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("Alarm")
+                    Text(tr("Alarm", "अलार्म"))
                     Switch(on, { wanted -> if (wanted) gate { vm.setAlarm(key, true) } else vm.setAlarm(key, false) })
                 }
-                if (on && day <= today) Text("No alarm left to ring for this date.", color = Muted, fontSize = 13.sp)
-                TextButton(onClick = { addToCalendar(context, "${kind.label} due: ${vehicle.name}", day) }) { Text("Add to calendar") }
+                if (on && day <= today) Text(tr("No alarm left to ring for this date.", "इस तारीख के लिए अब कोई अलार्म नहीं बजेगा।"), color = Muted, fontSize = 13.sp)
+                TextButton(onClick = { addToCalendar(context, tr("${kind.label} due: ${vehicle.name}", "${kind.label} की तारीख: ${vehicle.name}"), day) }) { Text(tr("Add to calendar", "कैलेंडर में जोड़ें")) }
             }
             OutlinedButton(onClick = { onRenew(kind) }) { Text(kind.button) }
         }
@@ -204,9 +206,9 @@ fun ComplianceCards(
         val item = items[kind]
         var day by remember(kind) { mutableStateOf(item?.dueDay) }
         var km by remember(kind) { mutableStateOf(item?.dueKm?.let { units.distance(it).toString() } ?: "") }
-        FormDialog("${kind.label} due", { editing = null }, { vm.save(ComplianceEntity(vehicle.id, kind, day, units.km(km, item?.dueKm))) }) {
-            DateButton("Due date", day) { day = it }
-            if (kind == CareKind.SERVICE) Field(km, { km = it.filter(Char::isDigit) }, "Or at odometer (${units.distance})", number = true)
+        FormDialog(tr("${kind.label} date", "${kind.label}: तारीख"), { editing = null }, { vm.save(ComplianceEntity(vehicle.id, kind, day, units.km(km, item?.dueKm))) }) {
+            DateButton(tr("Last date", "आखिरी तारीख"), day) { day = it }
+            if (kind == CareKind.SERVICE) Field(km, { km = it.filter(Char::isDigit) }, tr("Or at km meter (odometer) reading (${units.distance})", "या km मीटर (ओडोमीटर) पर (${units.distance})"), number = true)
         }
     }
 }
@@ -251,13 +253,13 @@ fun RenewDialog(
             done.map { it.id },
         )
     }) {
-        Field(cost, { cost = it }, "Cost (${units.currency})", number = true)
-        Field(odometer, { odometer = it.filter(Char::isDigit) }, "Odometer (${units.distance})", number = true)
-        Field(note, { note = it }, "Note")
-        DateButton("Next due", nextDay) { nextDay = it }
+        Field(cost, { cost = it }, tr("Cost (${units.currency})", "खर्च (${units.currency})"), number = true)
+        Field(odometer, { odometer = it.filter(Char::isDigit) }, tr("Km meter (odometer) (${units.distance})", "km मीटर (ओडोमीटर) (${units.distance})"), number = true)
+        Field(note, { note = it }, tr("Note", "नोट"))
+        DateButton(tr("Next due", "अगली तारीख"), nextDay) { nextDay = it }
         if (kind == CareKind.SERVICE) {
-            Field(nextKm, { nextKm = it.filter(Char::isDigit) }, "Or at odometer (${units.distance})", number = true)
-            if (notes.isNotEmpty()) Text("Done from your notebook", color = Muted)
+            Field(nextKm, { nextKm = it.filter(Char::isDigit) }, tr("Or at km meter (odometer) reading (${units.distance})", "या km मीटर (ओडोमीटर) पर (${units.distance})"), number = true)
+            if (notes.isNotEmpty()) Text(tr("Jobs done from your notes", "आपके नोट में से जो काम हो गए"), color = Muted)
             notes.forEach { item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(item.id in picked, { on -> picked = if (on) picked + item.id else picked - item.id })
@@ -278,10 +280,10 @@ fun PartsSection(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity
         val left = part?.let { CareEngine.lifeLeft(it.installedDay, it.installedKm, it.lifeMonths, it.lifeKm, today, vehicle.odometer) }
         HudCard(onClick = { editing = kind }) {
             Text(kind.label, fontWeight = FontWeight.Bold)
-            if (left == null) Text("Tap to track their life", color = Muted)
+            if (left == null) Text(tr("Tap to see how long they will last", "कितना चलेंगे, यह देखने के लिए दबाएँ"), color = Muted)
             else {
                 LinearProgressIndicator(progress = { left }, modifier = Modifier.fillMaxWidth())
-                Text("About ${(left * 100).toInt()}% left (estimate)", color = Muted, fontSize = 13.sp)
+                Text(tr("About ${(left * 100).toInt()}% left (estimate)", "लगभग ${(left * 100).toInt()}% बाकी (अंदाज़ा)"), color = Muted, fontSize = 13.sp)
             }
         }
     }
@@ -295,10 +297,10 @@ fun PartsSection(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity
         FormDialog(kind.label, { editing = null }, {
             vm.save(PartEntity(vehicle.id, kind, day ?: today, units.km(at, part?.installedKm) ?: 0, months.toIntOrNull() ?: 0, units.km(km, part?.lifeKm) ?: 0))
         }) {
-            DateButton("Fitted on", day) { day = it }
-            Field(at, { at = it.filter(Char::isDigit) }, "Odometer when fitted", number = true)
-            Field(months, { months = it.filter(Char::isDigit) }, "Expected life (months)", number = true)
-            Field(km, { km = it.filter(Char::isDigit) }, "Expected life (${units.distance}, 0 to ignore)", number = true)
+            DateButton(tr("Fitted on", "लगाने की तारीख"), day) { day = it }
+            Field(at, { at = it.filter(Char::isDigit) }, tr("Km meter (odometer) when fitted", "लगाते समय km मीटर (ओडोमीटर)"), number = true)
+            Field(months, { months = it.filter(Char::isDigit) }, tr("How many months it should last", "कितने महीने चलेगा"), number = true)
+            Field(km, { km = it.filter(Char::isDigit) }, tr("How many ${units.distance} it should last (0 to skip)", "कितने ${units.distance} चलेगा (ज़रूरत न हो तो 0)"), number = true)
         }
     }
 }
@@ -308,7 +310,7 @@ fun ServiceHistory(vm: GarageViewModel, state: GarageState, vehicleId: Long) {
     val units = LocalUnits.current
     var deleting by remember { mutableStateOf<ServiceLogEntity?>(null) }
     val entries = state.care.services.filter { it.vehicleId == vehicleId }
-    if (entries.isEmpty()) Text("No service or renewals logged yet.", color = Muted)
+    if (entries.isEmpty()) Text(tr("No service or renewal written yet.", "अभी कोई सर्विस या नवीनीकरण नहीं लिखा।"), color = Muted)
     entries.forEach { entry ->
         HudCard(onClick = { deleting = entry }) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -319,7 +321,7 @@ fun ServiceHistory(vm: GarageViewModel, state: GarageState, vehicleId: Long) {
             if (entry.note.isNotBlank()) Text(entry.note, color = Muted, fontSize = 13.sp)
         }
     }
-    deleting?.let { ConfirmDelete("this ${it.kind.label} entry", { deleting = null }) { vm.deleteService(it.id) } }
+    deleting?.let { ConfirmDelete(tr("this ${it.kind.label} entry", "${it.kind.label} की यह एंट्री"), { deleting = null }) { vm.deleteService(it.id) } }
 }
 
 @Composable
@@ -330,7 +332,7 @@ fun ModList(
     val units = LocalUnits.current
     var deleting by remember { mutableStateOf<ModEntity?>(null) }
     val mods = state.care.mods.filter { it.vehicleId == vehicleId }
-    OutlinedButton(onClick = onAdd) { Text("Add mod or part") }
+    OutlinedButton(onClick = onAdd) { Text(tr("Add a change or part", "बदलाव या पुर्ज़ा जोड़ें")) }
     mods.forEach { mod ->
         HudCard(onClick = { onEdit(mod) }) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -339,10 +341,10 @@ fun ModList(
             }
             Text(dayText(mod.day) + if (mod.odometer > 0) " · ${units.distanceText(mod.odometer)}" else "", color = Muted, fontSize = 13.sp)
             mod.warrantyDay?.let {
-                Text(if (it < today) "Warranty ended ${dayText(it)}" else "Warranty till ${dayText(it)}",
+                Text(if (it < today) tr("Warranty ended ${dayText(it)}", "वारंटी ${dayText(it)} को खत्म") else tr("Warranty till ${dayText(it)}", "वारंटी ${dayText(it)} तक"),
                     color = if (it < today) Muted else Urgency.OK.color, fontSize = 13.sp)
             }
-            TextButton(onClick = { deleting = mod }) { Text("Delete") }
+            TextButton(onClick = { deleting = mod }) { Text(tr("Delete", "मिटाएँ")) }
         }
     }
     deleting?.let { ConfirmDelete(it.name, { deleting = null }) { vm.deleteMod(it.id) } }
@@ -356,23 +358,23 @@ fun ModDialog(vm: GarageViewModel, mod: ModEntity, onDone: () -> Unit) {
     var odometer by remember { mutableStateOf(mod.odometer.takeIf { it > 0 }?.let { units.distance(it).toString() } ?: "") }
     var day by remember { mutableStateOf(mod.day) }
     var warranty by remember { mutableStateOf(mod.warrantyDay) }
-    FormDialog("Mod or part", onDone, {
+    FormDialog(tr("Change or part", "बदलाव या पुर्ज़ा"), onDone, {
         vm.save(mod.copy(name = name.trim(), price = price.toDoubleOrNull() ?: 0.0,
             odometer = units.km(odometer, mod.odometer) ?: 0, day = day, warrantyDay = warranty))
     }, canSave = name.isNotBlank()) {
-        Field(name, { name = it }, "Name")
-        Field(price, { price = it }, "Price (${units.currency})", number = true)
-        Field(odometer, { odometer = it.filter(Char::isDigit) }, "Fitted at (${units.distance})", number = true)
-        DateButton("Fitted on", day) { day = it ?: day }
-        DateButton("Warranty till", warranty) { warranty = it }
+        Field(name, { name = it }, tr("Name", "नाम"))
+        Field(price, { price = it }, tr("Price (${units.currency})", "कीमत (${units.currency})"), number = true)
+        Field(odometer, { odometer = it.filter(Char::isDigit) }, tr("Km meter when fitted (${units.distance})", "लगाते समय km मीटर (${units.distance})"), number = true)
+        DateButton(tr("Fitted on", "लगाने की तारीख"), day) { day = it ?: day }
+        DateButton(tr("Warranty till", "वारंटी कब तक"), warranty) { warranty = it }
     }
 }
 
 @Composable
 fun Notebook(vm: GarageViewModel, state: GarageState, vehicleId: Long, onAdd: () -> Unit) {
     val notes = state.care.notes.filter { it.vehicleId == vehicleId }
-    Text("Things to tell the mechanic", color = Muted)
-    OutlinedButton(onClick = onAdd) { Text("Add item") }
+    Text(tr("Things to tell the mechanic", "मिस्त्री को बताने वाली बातें"), color = Muted)
+    OutlinedButton(onClick = onAdd) { Text(tr("Add item", "बात जोड़ें")) }
     fun swap(a: Int, b: Int) {
         val list = notes.toMutableList()
         list.add(b, list.removeAt(a))
@@ -385,23 +387,23 @@ fun Notebook(vm: GarageViewModel, state: GarageState, vehicleId: Long, onAdd: ()
                 Text("${i + 1}. ${item.text}", Modifier.weight(1f))
             }
             Row {
-                TextButton(enabled = i > 0, onClick = { swap(i, i - 1) }) { Text("Up") }
-                TextButton(enabled = i < notes.lastIndex, onClick = { swap(i, i + 1) }) { Text("Down") }
-                TextButton(onClick = { vm.deleteNote(item.id) }) { Text("Remove") }
+                TextButton(enabled = i > 0, onClick = { swap(i, i - 1) }) { Text(tr("Up", "ऊपर")) }
+                TextButton(enabled = i < notes.lastIndex, onClick = { swap(i, i + 1) }) { Text(tr("Down", "नीचे")) }
+                TextButton(onClick = { vm.deleteNote(item.id) }) { Text(tr("Remove", "हटाएँ")) }
             }
         }
     }
-    if (notes.any { it.done }) Text("Ticked items move into the record when you tap Serviced Today.", color = Muted, fontSize = 13.sp)
+    if (notes.any { it.done }) Text(tr("Ticked items move into the record when you tap “Service done today”.", "“आज सर्विस हुई” दबाने पर टिक की हुई बातें रिकॉर्ड में चली जाएँगी।"), color = Muted, fontSize = 13.sp)
 }
 
 @Composable
 fun NoteDialog(vm: GarageViewModel, state: GarageState, vehicleId: Long, onDone: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val position = state.care.notes.filter { it.vehicleId == vehicleId }.maxOfOrNull { it.position + 1 } ?: 0
-    FormDialog("Notebook item", onDone, {
+    FormDialog(tr("Notebook item", "नोट"), onDone, {
         vm.save(NoteEntity(vehicleId = vehicleId, text = text.trim(), position = position))
     }, canSave = text.isNotBlank()) {
-        Field(text, { text = it }, "e.g. Rattle at 60 km/h")
+        Field(text, { text = it }, tr("e.g. Rattle at 60 km/h", "जैसे 60 की स्पीड पर आवाज़ आती है"))
     }
 }
 
@@ -412,15 +414,16 @@ fun QuickLog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add") },
+        title = { Text(tr("Add", "जोड़ें")) },
         text = {
             Column {
                 listOf(
-                    (if (electric) "Charge" else "Fuel") to onFuel, "Service" to onService,
-                    "Odometer" to onOdometer, "Notebook item" to onNote, "Mod or part" to onMod,
+                    (if (electric) tr("Charge", "चार्ज") else tr("Fuel", "तेल")) to onFuel, tr("Service", "सर्विस") to onService,
+                    tr("Km meter (odometer)", "km मीटर (ओडोमीटर)") to onOdometer, tr("Note", "नोट") to onNote,
+                    tr("Change or part", "बदलाव या पुर्ज़ा") to onMod,
                 ).forEach { (label, action) -> TextButton(onClick = action, modifier = Modifier.fillMaxWidth()) { Text(label) } }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "बंद करें")) } },
     )
 }

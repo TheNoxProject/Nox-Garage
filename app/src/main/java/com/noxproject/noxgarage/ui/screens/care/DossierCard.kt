@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.care
 
+import com.noxproject.noxgarage.i18n.tr
 import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.layout.Row
@@ -38,14 +39,14 @@ fun DossierCard(state: GarageState, vehicle: VehicleEntity, box: GloveboxEntity)
     var numbers by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     HudCard {
-        Text("Resale summary (PDF)", fontWeight = FontWeight.Bold)
-        Text("Details, service history and upgrades to show a buyer.", color = Muted)
+        Text(tr("Report for selling (PDF file)", "बेचते समय दिखाने वाली रिपोर्ट (PDF फ़ाइल)"), fontWeight = FontWeight.Bold)
+        Text(tr("Details, service record and changes to show a buyer.", "खरीदार को दिखाने के लिए जानकारी, सर्विस का रिकॉर्ड और बदलाव।"), color = Muted)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(numbers, { numbers = it })
-            Text("Include RC, chassis and engine numbers")
+            Text(tr("Include RC, chassis and engine numbers", "RC, चेसिस और इंजन नंबर भी जोड़ें"))
         }
         OutlinedButton(onClick = {
-            status = "Preparing…"
+            status = tr("Preparing…", "बन रही है…")
             scope.launch {
                 status = try {
                     val file = withContext(Dispatchers.IO) {
@@ -62,13 +63,13 @@ fun DossierCard(state: GarageState, vehicle: VehicleEntity, box: GloveboxEntity)
                     val send = Intent(Intent.ACTION_SEND).setType("application/pdf")
                         .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     send.clipData = ClipData.newRawUri(null, uri)
-                    context.startActivity(Intent.createChooser(send, "Share summary"))
+                    context.startActivity(Intent.createChooser(send, tr("Share report", "रिपोर्ट भेजें")))
                     ""
                 } catch (e: Exception) {
-                    "Couldn't make the PDF. ${e.message.orEmpty()}"
+                    tr("Couldn't make the PDF. ${e.message.orEmpty()}", "PDF नहीं बन सकी। ${e.message.orEmpty()}")
                 }
             }
-        }) { Text("Create and share") }
+        }) { Text(tr("Create and share", "बनाएँ और भेजें")) }
         if (status.isNotEmpty()) Text(status, color = Muted)
     }
 }

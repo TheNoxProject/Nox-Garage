@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.theme
 
+import com.noxproject.noxgarage.i18n.tr
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -29,13 +30,13 @@ val Saira = FontFamily(
     Font(R.font.saira_800, FontWeight.ExtraBold),
 )
 
-val PaintPresets = listOf(
-    "Amber" to 0xFFFF8A3D.toInt(),
-    "Crimson" to 0xFFE0525C.toInt(),
-    "Blue" to 0xFF6E9BC4.toInt(),
-    "Green" to 0xFF46B57C.toInt(),
-    "Silver" to 0xFFC9CDD3.toInt(),
-    "Pearl white" to 0xFFF4F4F1.toInt(),
+val PaintPresets get() = listOf(
+    tr("Amber", "नारंगी") to 0xFFFF8A3D.toInt(),
+    tr("Crimson", "लाल") to 0xFFE0525C.toInt(),
+    tr("Blue", "नीला") to 0xFF6E9BC4.toInt(),
+    tr("Green", "हरा") to 0xFF46B57C.toInt(),
+    tr("Silver", "सिल्वर") to 0xFFC9CDD3.toInt(),
+    tr("Pearl white", "सफ़ेद") to 0xFFF4F4F1.toInt(),
 )
 
 /** Lightens very dark paints so text and borders stay visible on black. */

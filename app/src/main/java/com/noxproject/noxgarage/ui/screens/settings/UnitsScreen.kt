@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.settings
 
+import com.noxproject.noxgarage.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.horizontalScroll
@@ -19,22 +20,22 @@ import com.noxproject.noxgarage.ui.theme.Muted
 fun UnitsScreen(vm: GarageViewModel, state: GarageState, onBack: () -> Unit) {
     val units = state.settings.units
     val lead = state.settings.leadDays
-    Screen("Units & reminders", onBack) {
-        Text("Distance", fontWeight = FontWeight.Bold)
-        Chips(listOf(false to "Kilometres", true to "Miles"), units.miles) { vm.setUnits(units.copy(miles = it)) }
-        Text("Fuel volume", fontWeight = FontWeight.Bold)
-        Chips(listOf(false to "Litres", true to "US gallons"), units.gallons) { vm.setUnits(units.copy(gallons = it)) }
-        Text("Currency", fontWeight = FontWeight.Bold)
+    Screen(tr("Units and reminders", "नाप (units) और याद दिलाना"), onBack) {
+        Text(tr("Distance", "दूरी"), fontWeight = FontWeight.Bold)
+        Chips(listOf(false to tr("Kilometres", "किलोमीटर"), true to tr("Miles", "मील")), units.miles) { vm.setUnits(units.copy(miles = it)) }
+        Text(tr("Fuel measure", "तेल की नाप"), fontWeight = FontWeight.Bold)
+        Chips(listOf(false to tr("Litres", "लीटर"), true to tr("US gallons", "US गैलन")), units.gallons) { vm.setUnits(units.copy(gallons = it)) }
+        Text(tr("Currency (money sign)", "पैसे का निशान (currency)"), fontWeight = FontWeight.Bold)
         Chips(listOf("₹", "$", "€", "£").map { it to it }, units.currency) { vm.setUnits(units.copy(currency = it)) }
-        Text("Changing the symbol does not convert amounts. City fuel prices are always in rupees.", color = Muted)
-        Text("Warn me ahead of a due date", fontWeight = FontWeight.Bold)
+        Text(tr("Changing the symbol does not convert amounts. City fuel prices are always in rupees.", "निशान बदलने से रकम नहीं बदलती। शहर के तेल के भाव हमेशा रुपये में होते हैं।"), color = Muted)
+        Text(tr("Remind me before a last date", "तारीख से पहले याद दिलाएँ"), fontWeight = FontWeight.Bold)
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             listOf(60, 30, 15, 7, 3, 1).forEach { days ->
                 FilterChip(days in lead, { vm.setLeadDays(if (days in lead) lead - days else lead + days) },
-                    { Text(if (days == 1) "1 day" else "$days days") })
+                    { Text(if (days == 1) tr("1 day", "1 दिन") else tr("$days days", "${days} दिन")) })
             }
         }
-        Text("Alarms ring on these days and on the due date. A card turns amber from the earliest one.", color = Muted)
+        Text(tr("Alarms ring on these days and on the last date. A card turns yellow from the earliest one.", "अलार्म इन दिनों पर और आखिरी तारीख को बजेगा। सबसे पहले वाले दिन से कार्ड पीला हो जाता है।"), color = Muted)
     }
 }
 

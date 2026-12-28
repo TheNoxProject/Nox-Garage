@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.care
 
+import com.noxproject.noxgarage.i18n.tr
 import com.noxproject.noxgarage.ui.components.LocalUnits
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -35,19 +36,19 @@ fun Glovebox(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity) {
     val units = LocalUnits.current
     var editing by remember { mutableStateOf(false) }
 
-    OutlinedButton(onClick = { editing = true }) { Text("Edit glovebox") }
+    OutlinedButton(onClick = { editing = true }) { Text(tr("Edit details", "जानकारी बदलें")) }
     HudCard {
-        Spec("Fuel", vehicle.powertrain.label)
-        Spec("Tank / battery", if (vehicle.capacity > 0) vehicle.powertrain.fuels.first().unit.let { "${units.quantity(vehicle.capacity, it).fmt()} ${units.volume(it)}" } else "—")
-        Spec("Tyre PSI, front", box.frontPsi.ifBlank { "—" })
-        Spec("Tyre PSI, rear", box.rearPsi.ifBlank { "—" })
-        Spec("Engine oil", box.oil.ifBlank { "—" })
+        Spec(tr("Fuel", "ईंधन"), vehicle.powertrain.label)
+        Spec(tr("Tank / battery", "टंकी / बैटरी"), if (vehicle.capacity > 0) vehicle.powertrain.fuels.first().unit.let { "${units.quantity(vehicle.capacity, it).fmt()} ${units.volume(it)}" } else "—")
+        Spec(tr("Front tyre air (PSI)", "आगे के टायर की हवा (PSI)"), box.frontPsi.ifBlank { "—" })
+        Spec(tr("Rear tyre air (PSI)", "पीछे के टायर की हवा (PSI)"), box.rearPsi.ifBlank { "—" })
+        Spec(tr("Engine oil", "इंजन ऑयल"), box.oil.ifBlank { "—" })
     }
-    Secret("RC number", box.rc)
-    Secret("Chassis number", box.chassis)
-    Secret("Engine number", box.engine)
-    Secret("Insurance policy", box.policy)
-    Secret("Roadside assistance", box.roadside)
+    Secret(tr("RC number (registration card)", "RC नंबर (रजिस्ट्रेशन कार्ड)"), box.rc)
+    Secret(tr("Chassis number (frame number)", "चेसिस नंबर (गाड़ी के ढांचे का नंबर)"), box.chassis)
+    Secret(tr("Engine number", "इंजन नंबर"), box.engine)
+    Secret(tr("Insurance policy", "बीमा पॉलिसी"), box.policy)
+    Secret(tr("Roadside help (if the vehicle breaks down)", "रोडसाइड मदद (रास्ते में गाड़ी खराब होने पर)"), box.roadside)
 
     // Range and trip cost, from this vehicle's own mileage.
     val fuel = vehicle.powertrain.fuels.first()
@@ -58,17 +59,17 @@ fun Glovebox(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity) {
         ?: fuel.feedKey?.takeIf { units.currency == "₹" }?.let { state.city?.prices?.get(it)?.price }
     var distance by remember { mutableStateOf("") }
     HudCard {
-        Text("Trip estimate", fontWeight = FontWeight.Bold)
+        Text(tr("Trip cost estimate", "सफ़र के खर्च का अंदाज़ा"), fontWeight = FontWeight.Bold)
         if (average == null) Text(
-            if (vehicle.powertrain.fuels.size > 1) "Not available for two-fuel vehicles." else "Log two fills to unlock this.",
+            if (vehicle.powertrain.fuels.size > 1) tr("Not available for two-fuel vehicles.", "दो ईंधन वाली गाड़ी के लिए उपलब्ध नहीं।") else tr("Write two fuel fills to see this.", "दो बार तेल भरना लिखें, फिर यह दिखेगा।"),
             color = Muted,
         ) else {
-            Field(distance, { distance = it }, "Distance (${units.distance})", number = true)
+            Field(distance, { distance = it }, tr("Distance (${units.distance})", "दूरी (${units.distance})"), number = true)
             distance.toDoubleOrNull()?.let { km ->
                 // [km] is in the shown unit; convert before using the metric average.
                 val quantity = km * (if (units.miles) 1.609344 else 1.0) / average
                 Text("${units.quantity(quantity, fuel.unit).fmt()} ${units.volume(fuel.unit)}" +
-                    (rate?.let { " · about ${units.money(quantity * it)}" } ?: ""))
+                    (rate?.let { tr(" · about ", " · लगभग ") + units.money(quantity * it) } ?: ""))
             }
         }
     }
@@ -77,15 +78,15 @@ fun Glovebox(vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity) {
 
     if (editing) {
         var draft by remember { mutableStateOf(box) }
-        FormDialog("Glovebox", { editing = false }, { vm.save(draft) }) {
-            Field(draft.frontPsi, { draft = draft.copy(frontPsi = it) }, "Tyre PSI, front")
-            Field(draft.rearPsi, { draft = draft.copy(rearPsi = it) }, "Tyre PSI, rear")
-            Field(draft.oil, { draft = draft.copy(oil = it) }, "Oil grade and quantity")
-            Field(draft.rc, { draft = draft.copy(rc = it) }, "RC number")
-            Field(draft.chassis, { draft = draft.copy(chassis = it) }, "Chassis number")
-            Field(draft.engine, { draft = draft.copy(engine = it) }, "Engine number")
-            Field(draft.policy, { draft = draft.copy(policy = it) }, "Insurance policy number")
-            Field(draft.roadside, { draft = draft.copy(roadside = it) }, "Roadside assistance number")
+        FormDialog(tr("Vehicle details", "गाड़ी की जानकारी"), { editing = false }, { vm.save(draft) }) {
+            Field(draft.frontPsi, { draft = draft.copy(frontPsi = it) }, tr("Front tyre air (PSI)", "आगे के टायर की हवा (PSI)"))
+            Field(draft.rearPsi, { draft = draft.copy(rearPsi = it) }, tr("Rear tyre air (PSI)", "पीछे के टायर की हवा (PSI)"))
+            Field(draft.oil, { draft = draft.copy(oil = it) }, tr("Oil type (grade) and amount", "इंजन ऑयल की किस्म (grade) और मात्रा"))
+            Field(draft.rc, { draft = draft.copy(rc = it) }, tr("RC number (registration card)", "RC नंबर (रजिस्ट्रेशन कार्ड)"))
+            Field(draft.chassis, { draft = draft.copy(chassis = it) }, tr("Chassis number (frame number)", "चेसिस नंबर (गाड़ी के ढांचे का नंबर)"))
+            Field(draft.engine, { draft = draft.copy(engine = it) }, tr("Engine number", "इंजन नंबर"))
+            Field(draft.policy, { draft = draft.copy(policy = it) }, tr("Insurance policy number", "बीमा पॉलिसी नंबर"))
+            Field(draft.roadside, { draft = draft.copy(roadside = it) }, tr("Roadside help (breakdown) number", "रोडसाइड मदद (रास्ते में खराबी) का नंबर"))
         }
     }
 }
@@ -111,8 +112,8 @@ private fun Secret(label: String, value: String) {
                 Modifier.weight(1f), fontWeight = FontWeight.Bold,
             )
             if (value.isNotBlank()) {
-                TextButton(onClick = { shown = !shown }) { Text(if (shown) "Hide" else "Show") }
-                TextButton(onClick = { clipboard.setText(AnnotatedString(value)) }) { Text("Copy") }
+                TextButton(onClick = { shown = !shown }) { Text(if (shown) tr("Hide", "छिपाएँ") else tr("Show", "देखें")) }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(value)) }) { Text(tr("Copy", "कॉपी")) }
             }
         }
     }

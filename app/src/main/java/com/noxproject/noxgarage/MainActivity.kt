@@ -133,7 +133,7 @@ private fun NoxNav() {
     }
 
     NavHost(nav, startDestination = start) {
-        composable("welcome") { WelcomeScreen(onStart = { nav.navigate("add") }) }
+        composable("welcome") { WelcomeScreen(vm::setHindi, onStart = { nav.navigate("add") }) }
         composable("add") {
             NameScreen(vm, back) { id ->
                 nav.navigate("home") { popUpTo(nav.graph.id) { inclusive = true } }
@@ -176,7 +176,7 @@ private fun NoxNav() {
             }
         }
         composable("settings") {
-            SettingsScreen(back, onOpen = { nav.navigate(it) })
+            SettingsScreen(back, vm::setHindi, onOpen = { nav.navigate(it) })
         }
         composable("garage") {
             GarageManageScreen(

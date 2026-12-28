@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.data.repository
 
+import com.noxproject.noxgarage.i18n.tr
 import android.content.Context
 import com.noxproject.noxgarage.alarm.AlarmPlan
 import com.noxproject.noxgarage.alarm.Ring
@@ -128,14 +129,14 @@ class GarageRepository(private val context: Context) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         total += read
-                        require(total <= 60L * 1024 * 1024) { "The file is over 60 MB." }
+                        require(total <= 60L * 1024 * 1024) { tr("The file is over 60 MB.", "फ़ाइल 60 MB से बड़ी है।") }
                         output.write(buffer, 0, read)
                     }
                 }
             }
             val magic = ByteArray(4)
             file.inputStream().use { it.read(magic) }
-            require(magic.decodeToString() == "glTF") { "That is not a .glb file." }
+            require(magic.decodeToString() == "glTF") { tr("That is not a .glb (3D model) file.", "यह .glb (3D मॉडल) फ़ाइल नहीं है।") }
             file.absolutePath
         }.onFailure { file.delete() }
     }
@@ -145,12 +146,12 @@ class GarageRepository(private val context: Context) {
     suspend fun refreshPrices(force: Boolean = false): String? = withContext(Dispatchers.IO) {
         val settings = prefs.settings.first()
         val now = System.currentTimeMillis()
-        if (settings.offlineOnly) return@withContext "Offline Only Mode is on."
+        if (settings.offlineOnly) return@withContext tr("Offline Only Mode (no internet) is on.", "“सिर्फ़ ऑफ़लाइन” (बिना इंटरनेट) चालू है।")
         val due = force || settings.districtFeed == null || FuelRate.shouldFetch(false, settings.priceFetchedAt, now)
         if (!due) return@withContext null
         var error: String? = null
         fun fetch(url: String, parse: (String) -> List<FuelCity>): String? = try {
-            httpText(url).also { require(parse(it).isNotEmpty()) { "No cities in the list" } }
+            httpText(url).also { require(parse(it).isNotEmpty()) { tr("No cities in the list", "सूची में कोई शहर नहीं") } }
         } catch (e: Exception) {
             error = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(100)}"
             null

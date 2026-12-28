@@ -38,6 +38,8 @@ import coil.compose.AsyncImage
 import com.noxproject.noxgarage.data.db.FuelKind
 import com.noxproject.noxgarage.data.db.FuelLogEntity
 import com.noxproject.noxgarage.domain.fuel.SimpleFill
+import com.noxproject.noxgarage.i18n.Lang
+import com.noxproject.noxgarage.i18n.tr
 import com.noxproject.noxgarage.ui.GarageState
 import com.noxproject.noxgarage.ui.GarageViewModel
 import com.noxproject.noxgarage.ui.components.FadedPhoto
@@ -55,7 +57,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
 
-/** Three large questions and one Save button; everything else waits under "More details". */
+/** Money, price, litres, km meter and full tank up front; the rare extras wait under "More details". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: Long, onBack: () -> Unit) {
@@ -73,7 +75,8 @@ fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: 
     var amount by rememberSaveable { mutableStateOf(shownAmount ?: "") }
     var odometer by rememberSaveable { mutableStateOf(existing?.let { units.distance(it.odometer).toString() } ?: "") }
     var full by rememberSaveable { mutableStateOf(existing?.isFull) }
-    var litres by rememberSaveable { mutableStateOf("") }
+    // Null until typed over: until then the litres are worked out from the money and the price.
+    var typedLitres by rememberSaveable { mutableStateOf<String?>(null) }
     var typedRate by rememberSaveable { mutableStateOf<String?>(shownRate) }
     var missed by rememberSaveable { mutableStateOf(existing?.missedPrevious ?: false) }
     var mid by rememberSaveable { mutableStateOf(existing?.midAvg?.let { units.economy(it, first.unit).fmt(1) } ?: "") }
@@ -93,16 +96,23 @@ fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: 
     val lastPaid = logs.filter { it.fuel == fuel }.maxByOrNull { it.date }?.rate
     val usual = (quote?.price ?: lastPaid)?.let { units.rate(it, fuel.unit).fmt(2) }
     val rate = typedRate ?: usual ?: ""
-    val fill = SimpleFill.solve(amount.toDoubleOrNull(), litres.toDoubleOrNull(), rate.toDoubleOrNull())
+    val fill = SimpleFill.solve(amount.toDoubleOrNull(), typedLitres?.toDoubleOrNull(), rate.toDoubleOrNull())
+    // An entry whose figures were not touched keeps its exact stored quantity.
+    val untouched = existing != null && fuel == first && amount == shownAmount && rate == shownRate && typedLitres == null
+    val shownLitres = typedLitres
+        ?: if (untouched) units.quantity(existing!!.quantity, fuel.unit).fmt(2) else fill?.quantity?.fmt(2) ?: ""
+    // Litres from the bill decide the price, unless the price was typed too.
+    val shownPrice = if (typedRate == null && !typedLitres.isNullOrBlank() && fill != null && amount.isNotBlank())
+        fill.rate.fmt(2) else rate
     val electric = fuel == FuelKind.ELECTRIC
     val volume = units.volume(fuel.unit)
-    val word = when (volume) { "L" -> "litre"; "gal" -> "gallon"; "kWh" -> "unit"; else -> volume }
+    val word = when (volume) {
+        "L" -> tr("litre", "लीटर"); "gal" -> tr("gallon", "गैलन"); "kWh" -> tr("unit", "यूनिट"); else -> volume
+    }
 
     fun store() {
         val result = fill ?: return
         val km = units.km(odometer, existing?.odometer) ?: return
-        // An entry whose figures were not touched keeps its exact stored quantity.
-        val untouched = existing != null && fuel == first && amount == shownAmount && rate == shownRate && litres.isEmpty()
         val quantity = if (untouched) existing!!.quantity else units.toMetric(result.quantity, fuel.unit)
         vm.saveLog(
             FuelLogEntity(
@@ -113,7 +123,7 @@ fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: 
                 note = note.trim(), receiptPath = receipt,
             )
         )
-        Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("Saved", "सेव हो गया"), Toast.LENGTH_SHORT).show()
         onBack()
     }
 
@@ -121,10 +131,14 @@ fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: 
     fun save() {
         val km = units.km(odometer, existing?.odometer)
         problem = when {
-            amount.isBlank() && litres.isBlank() -> "Please enter how much you paid."
-            fill == null -> "Please enter the price of one $word."
-            km == null -> "Please enter the ${units.distance} reading from your meter."
-            full == null -> if (electric) "Please tap Yes or No for a full charge." else "Please tap Yes or No for a full tank."
+            amount.isBlank() && typedLitres.isNullOrBlank() -> tr("Please enter how much you paid.", "कृपया लिखें कि कितने पैसे दिए।")
+            fill == null -> tr("Please enter the price of one $word.", "कृपया एक ${word} का भाव लिखें।")
+            km == null -> tr(
+                "Please enter the ${units.distance} reading from your meter.",
+                "कृपया मीटर की ${units.distance} रीडिंग लिखें।",
+            )
+            full == null -> if (electric) tr("Please tap Yes or No for a full charge.", "बैटरी फुल हुई? हाँ या नहीं दबाएँ।")
+            else tr("Please tap Yes or No for a full tank.", "टंकी फुल हुई? हाँ या नहीं दबाएँ।")
             else -> ""
         }
         if (problem.isNotEmpty()) return
@@ -132,78 +146,89 @@ fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: 
     }
 
     NoxTheme(Color(vehicle.accentColor)) {
-        Screen(if (electric) "Add charge" else "Add fuel", onBack) {
+        Screen(if (electric) tr("Add charge", "चार्ज लिखें") else tr("Add fuel", "तेल लिखें"), onBack) {
             if (vehicle.powertrain.fuels.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 vehicle.powertrain.fuels.forEach {
-                    Choice(it.label, fuel == it, Modifier.weight(1f)) { fuel = it; typedRate = null }
+                    Choice(it.label, fuel == it, Modifier.weight(1f)) { fuel = it; typedRate = null; typedLitres = null }
                 }
             }
 
-            Question("How much did you pay? (${units.currency})")
-            BigNumber(amount, { amount = it; problem = "" }, decimal = true)
-            // No known price: ask for it here rather than hiding it.
-            if (usual == null) {
-                Question("Price of one $word (${units.currency})")
-                BigNumber(typedRate ?: "", { typedRate = it; problem = "" }, decimal = true)
-            }
-            if (fill != null) Text(
-                "That is ${fill.quantity.fmt(2)} $volume at ${units.currency}${fill.rate.fmt(2)} each.",
-                color = Soft, fontSize = 18.sp,
+            Question(tr("How much did you pay? (${units.currency})", "कितने पैसे दिए? (${units.currency})"))
+            NumberBox(amount, { amount = it; problem = "" }, decimal = true)
+
+            Question(tr("Price of one $word (${units.currency})", "एक ${word} का भाव (${units.currency})"))
+            NumberBox(shownPrice, { typedRate = it; problem = "" }, decimal = true)
+            if (typedRate == null && typedLitres.isNullOrBlank() && usual != null) Hint(
+                if (quote != null) tr("Today's city price, ${quote.asOf}", "शहर का भाव, ${quote.asOf}") +
+                    if (quote.stale) tr(" (old)", " (पुराना)") else ""
+                else tr("What you paid last time", "पिछली बार वाला भाव")
             )
 
-            Question("What does your ${units.distance} meter show?")
-            BigNumber(odometer, { odometer = it.filter(Char::isDigit); problem = "" }, decimal = false)
-            if (previous != null) Text("Last time: ${units.distanceText(previous)}", color = Muted, fontSize = 16.sp)
+            Question(
+                if (electric) tr("How many units? (kWh)", "कितनी यूनिट (kWh) चार्ज हुई?")
+                else tr("How much fuel? ($volume)", "कितना तेल भरा? ($volume)")
+            )
+            NumberBox(shownLitres, { typedLitres = it; problem = "" }, decimal = true)
+            Hint(tr("Filled in for you. If the bill shows a different number, type that.", "यह अपने आप भरता है। बिल में अलग हो तो वही लिखें।"))
 
-            Question(if (electric) "Charged to 100%?" else "Did you fill the tank full?")
+            Question(tr("What does your ${units.distance} meter show?", "${units.distance} मीटर (ओडोमीटर) में क्या लिखा है?"))
+            NumberBox(odometer, { odometer = it.filter(Char::isDigit); problem = "" }, decimal = false)
+            if (previous != null) Hint(tr("Last time: ${units.distanceText(previous)}", "पिछली बार: ${units.distanceText(previous)}"))
+
+            Question(if (electric) tr("Charged to 100%?", "बैटरी 100% हुई?") else tr("Did you fill the tank full?", "टंकी पूरी भरवाई?"))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Choice("Yes", full == true, Modifier.weight(1f)) { full = true; problem = "" }
-                Choice("No", full == false, Modifier.weight(1f)) { full = false; problem = "" }
+                Choice(tr("Yes", "हाँ"), full == true, Modifier.weight(1f)) { full = true; problem = "" }
+                Choice(tr("No", "नहीं"), full == false, Modifier.weight(1f)) { full = false; problem = "" }
             }
 
-            if (problem.isNotEmpty()) Text(problem, color = Warn, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Button(onClick = { save() }, modifier = Modifier.fillMaxWidth().height(68.dp)) {
-                Text("SAVE", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            if (problem.isNotEmpty()) Text(problem, color = Warn, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Button(onClick = { save() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text(tr("SAVE", "सेव करें"), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             }
 
-            TextButton(onClick = { more = !more }) { Text(if (more) "Hide details" else "More details", fontSize = 18.sp) }
+            TextButton(onClick = { more = !more }) {
+                Text(if (more) tr("Hide details", "बाकी बातें छिपाएँ") else tr("More details", "और बातें लिखें"), fontSize = 15.sp)
+            }
             if (more) {
-                OutlinedButton(onClick = { pickingDate = true }) { Text("Date: " + DateFormat.getDateInstance().format(Date(date))) }
-                if (usual != null) Field(rate, { typedRate = it }, "Price of one $word (${units.currency})", number = true,
-                    supporting = when {
-                        typedRate == null && quote != null -> "Today's city price, ${quote.asOf}" + if (quote.stale) " (old)" else ""
-                        typedRate == null -> "What you paid last time"
-                        else -> null
-                    })
-                Field(litres, { litres = it }, "Quantity on the bill ($volume)", number = true,
-                    supporting = "Only if you want it exact")
+                OutlinedButton(onClick = { pickingDate = true }) {
+                    Text(tr("Date: ", "तारीख: ") + DateFormat.getDateInstance(DateFormat.MEDIUM, Lang.locale).format(Date(date)))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(missed, { missed = it })
-                    Text("I forgot to add the fill before this one")
+                    Text(tr("I forgot to add the fill before this one", "इससे पहले वाली भराई लिखना भूल गए"))
                 }
-                Field(mid, { mid = it }, "Average shown on dashboard (${units.economyUnit(fuel.unit)})", number = true)
-                Field(note, { note = it }, "Note")
+                Field(mid, { mid = it }, tr(
+                    "Average shown on dashboard (${units.economyUnit(fuel.unit)})",
+                    "मीटर स्क्रीन पर दिखा माइलेज (${units.economyUnit(fuel.unit)})",
+                ), number = true)
+                Field(note, { note = it }, tr("Note", "नोट"))
                 val slip = receipt
-                if (slip != null) FadedPhoto(slip, "Receipt", Modifier.fillMaxWidth().height(160.dp).clickable { viewing = true })
+                val receiptName = tr("Receipt (bill)", "रसीद (बिल)")
+                if (slip != null) FadedPhoto(slip, receiptName, Modifier.fillMaxWidth().height(160.dp).clickable { viewing = true })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = pickReceipt) { Text(if (slip == null) "Add receipt photo" else "Change receipt") }
-                    if (slip != null) TextButton(onClick = { receipt = null }) { Text("Remove") }
+                    OutlinedButton(onClick = pickReceipt) {
+                        Text(if (slip == null) tr("Add bill photo", "बिल की फ़ोटो लगाएँ") else tr("Change bill photo", "बिल की फ़ोटो बदलें"))
+                    }
+                    if (slip != null) TextButton(onClick = { receipt = null }) { Text(tr("Remove", "हटाएँ")) }
                 }
                 if (viewing && slip != null) Dialog(onDismissRequest = { viewing = false }) {
-                    AsyncImage(File(slip), "Receipt", Modifier.fillMaxWidth().clickable { viewing = false })
+                    AsyncImage(File(slip), receiptName, Modifier.fillMaxWidth().clickable { viewing = false })
                 }
                 if (existing != null) TextButton(onClick = { vm.deleteLog(existing.id); onBack() }) {
-                    Text("Delete entry", color = Muted)
+                    Text(tr("Delete entry", "यह एंट्री मिटाएँ"), color = Muted)
                 }
             }
         }
 
         if (checking) AlertDialog(
             onDismissRequest = { checking = false },
-            title = { Text("Is ${odometer} ${units.distance} right?") },
-            text = { Text("Last time it was ${previous?.let(units::distanceText)}.", fontSize = 18.sp) },
-            confirmButton = { TextButton(onClick = { checking = false; store() }) { Text("Yes, save", fontSize = 18.sp) } },
-            dismissButton = { TextButton(onClick = { checking = false }) { Text("No, change it", fontSize = 18.sp) } },
+            title = { Text(tr("Is $odometer ${units.distance} right?", "क्या $odometer ${units.distance} सही है?")) },
+            text = {
+                val last = previous?.let(units::distanceText)
+                Text(tr("Last time it was $last.", "पिछली बार $last था।"), fontSize = 15.sp)
+            },
+            confirmButton = { TextButton(onClick = { checking = false; store() }) { Text(tr("Yes, save", "हाँ, सेव करें")) } },
+            dismissButton = { TextButton(onClick = { checking = false }) { Text(tr("No, change it", "नहीं, बदलना है")) } },
         )
 
         if (pickingDate) {
@@ -216,7 +241,7 @@ fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: 
                         // The picker works in UTC midnight; store local noon.
                         picker.selectedDateMillis?.let { date = it + 12 * 3_600_000L - offset }
                         pickingDate = false
-                    }) { Text("OK") }
+                    }) { Text(tr("OK", "ठीक है")) }
                 },
             ) { DatePicker(picker) }
         }
@@ -225,22 +250,27 @@ fun FillScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, logId: 
 
 @Composable
 private fun Question(text: String) {
-    Text(text, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+    Text(text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
-private fun BigNumber(value: String, onChange: (String) -> Unit, decimal: Boolean) {
+private fun Hint(text: String) {
+    Text(text, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+}
+
+@Composable
+private fun NumberBox(value: String, onChange: (String) -> Unit, decimal: Boolean) {
     OutlinedTextField(
         value, { text -> onChange(text.filter { it.isDigit() || (decimal && it == '.') }) },
         Modifier.fillMaxWidth(), singleLine = true,
-        textStyle = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.ExtraBold),
+        textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
     )
 }
 
 @Composable
 private fun Choice(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = modifier.height(60.dp)
-    val content: @Composable () -> Unit = { Text(label, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+    val shape = modifier.height(48.dp)
+    val content: @Composable () -> Unit = { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
     if (selected) Button(onClick, shape) { content() } else OutlinedButton(onClick, shape) { content() }
 }

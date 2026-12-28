@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.domain.fuel
 
+import com.noxproject.noxgarage.i18n.tr
+
 /** One fill-up or charge. [quantity] is litres, kg or kWh depending on the fuel. */
 data class Fill(
     val odometer: Int,
@@ -87,7 +89,7 @@ object MileageEngine {
         if (top > 0 && bottom > 0) top / bottom else null
 
     fun odometerWarning(entered: Int, previous: Int?, unit: String = "km"): String? =
-        if (previous != null && entered < previous) "Lower than the last reading ($previous $unit). Check it."
+        if (previous != null && entered < previous) tr("Lower than the last reading ($previous $unit). Check it.", "पिछली रीडिंग (${previous} ${unit}) से कम है। जाँच लें।")
         else null
 
     /** Given the two fields the user typed last, fill in the third. */

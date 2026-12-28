@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.components
 
+import com.noxproject.noxgarage.i18n.tr
 import android.graphics.BitmapFactory
 import com.noxproject.noxgarage.domain.paint.PaintSampler
 import androidx.compose.material3.OutlinedButton
@@ -87,7 +88,7 @@ fun PaintPicker(color: Int, photo: String? = null, onChange: (Int) -> Unit) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DragPad(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = "Shade" },
+        DragPad(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = tr("Shade", "हल्का-गहरा") },
             { x, y -> set(hue, x, 1f - y) }) {
             Canvas(Modifier.fillMaxWidth().height(180.dp)) {
                 drawRect(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue, 1f, 1f))))
@@ -97,7 +98,7 @@ fun PaintPicker(color: Int, photo: String? = null, onChange: (Int) -> Unit) {
                 drawCircle(Color.White, 11.dp.toPx(), at, style = Stroke(2.dp.toPx()))
             }
         }
-        DragPad(Modifier.fillMaxWidth().height(32.dp).semantics { contentDescription = "Hue" },
+        DragPad(Modifier.fillMaxWidth().height(32.dp).semantics { contentDescription = tr("Hue", "रंग") },
             { x, _ -> set(x * 359.9f, saturation.coerceAtLeast(0.05f), value.coerceAtLeast(0.05f)) }) {
             Canvas(Modifier.fillMaxWidth().height(32.dp)) {
                 drawRect(Brush.horizontalGradient(List(7) { Color.hsv(it * 60f % 360f, 1f, 1f) }))
@@ -118,16 +119,16 @@ fun PaintPicker(color: Int, photo: String? = null, onChange: (Int) -> Unit) {
                         onChange(next)
                     }
                 },
-                label = { Text("Hex code") }, prefix = { Text("#") }, singleLine = true,
+                label = { Text(tr("Colour code (hex code)", "रंग का कोड (hex code)")) }, prefix = { Text("#") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         OutlinedButton(enabled = photo != null, onClick = {
             photo?.let(::accentFrom)?.let { keptHue = hsvOf(it)[0]; typed = null; onChange(it) }
-        }) { Text(if (photo == null) "Add a photo to pick its colour" else "Pick colour from photo") }
+        }) { Text(if (photo == null) tr("Add a photo to pick its colour", "फ़ोटो लगाएँ, फिर उससे रंग चुनें") else tr("Pick colour from photo", "फ़ोटो से रंग चुनें")) }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             val shortcuts = PaintPresets.map { it.first to it.second } +
-                ("Black" to Color(0xFF15151A).toArgb())
+                (tr("Black", "काला") to Color(0xFF15151A).toArgb())
             shortcuts.forEach { (label, preset) ->
                 Box(
                     Modifier.size(40.dp).clickable { keptHue = hsvOf(preset)[0]; typed = null; onChange(preset) }

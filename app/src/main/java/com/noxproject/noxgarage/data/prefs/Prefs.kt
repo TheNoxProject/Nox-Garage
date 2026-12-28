@@ -35,6 +35,7 @@ data class Settings(
     val units: Units = Units(),
     /** Days of warning before a due date; the date itself always counts. */
     val leadDays: Set<Int> = setOf(30, 7),
+    val hindi: Boolean = false,
 ) {
     val soonDays: Long get() = (leadDays.maxOrNull() ?: 0).toLong()
 }
@@ -59,6 +60,9 @@ class Prefs(private val context: Context) {
     private val gallons = booleanPreferencesKey("gallons")
     private val currency = stringPreferencesKey("currency")
     private val lead = stringSetPreferencesKey("lead_days")
+    private val hindi = booleanPreferencesKey("hindi")
+
+    suspend fun setHindi(value: Boolean) { context.store.edit { it[hindi] = value } }
 
     suspend fun setUnits(units: Units) {
         context.store.edit { it[miles] = units.miles; it[gallons] = units.gallons; it[currency] = units.currency }
@@ -86,7 +90,7 @@ class Prefs(private val context: Context) {
             .put("weatherCity", s.weatherCity).put("latitude", s.latitude).put("longitude", s.longitude)
             .put("alarms", JSONArray(s.alarms.toList()))
             .put("miles", s.units.miles).put("gallons", s.units.gallons).put("currency", s.units.currency)
-            .put("leadDays", JSONArray(s.leadDays.toList()))
+            .put("leadDays", JSONArray(s.leadDays.toList())).put("hindi", s.hindi)
     }
 
     suspend fun imported(json: JSONObject) {
@@ -99,6 +103,8 @@ class Prefs(private val context: Context) {
                 it[lon] = json.getDouble("longitude")
             } else { it.remove(place); it.remove(lat); it.remove(lon) }
             it.remove(forecast); it.remove(forecastAt)
+            // An older backup, or a wipe, says nothing about language, so the choice stays.
+            if (json.has("hindi")) it[hindi] = json.getBoolean("hindi")
             it[miles] = json.optBoolean("miles", false)
             it[gallons] = json.optBoolean("gallons", false)
             it[currency] = json.optString("currency", "₹")
@@ -116,6 +122,7 @@ class Prefs(private val context: Context) {
             it[alarms] ?: emptySet(), it[pinSalt], it[pinHash], it[biometric] ?: false,
             Units(it[miles] ?: false, it[gallons] ?: false, it[currency] ?: "₹"),
             it[lead]?.map { days -> days.toInt() }?.toSet() ?: setOf(30, 7),
+            it[hindi] ?: false,
         )
     }
 

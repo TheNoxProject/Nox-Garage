@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui
 
+import com.noxproject.noxgarage.i18n.Lang
 import com.noxproject.noxgarage.domain.units.Units
 import android.app.Application
 import android.net.Uri
@@ -123,6 +124,11 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteMod(id: Long) = viewModelScope.launch { repo.deleteMod(id) }
     fun renew(entry: ServiceLogEntity, next: ComplianceEntity, noteIds: List<Long>) =
         viewModelScope.launch { repo.renew(entry, next, noteIds) }
+
+    fun setHindi(value: Boolean) {
+        Lang.hindi = value
+        viewModelScope.launch { repo.prefs.setHindi(value) }
+    }
 
     fun setUnits(units: Units) = viewModelScope.launch { repo.prefs.setUnits(units) }
     fun setLeadDays(days: Set<Int>) = viewModelScope.launch { repo.prefs.setLeadDays(days) }

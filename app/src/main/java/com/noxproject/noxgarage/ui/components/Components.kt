@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.components
 
+import com.noxproject.noxgarage.i18n.tr
 import com.noxproject.noxgarage.domain.units.Units
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.BorderStroke
@@ -46,7 +47,7 @@ fun Screen(title: String?, onBack: (() -> Unit)?, content: @Composable ColumnSco
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (title != null || onBack != null) Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back", "पीछे"))
             }
             if (title != null) Text(
                 title.uppercase(), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold,

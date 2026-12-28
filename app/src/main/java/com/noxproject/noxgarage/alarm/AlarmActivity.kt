@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.alarm
 
+import com.noxproject.noxgarage.i18n.tr
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -30,14 +31,14 @@ class AlarmActivity : ComponentActivity() {
         )
         val code = intent.getIntExtra("code", TEST_CODE)
         val title = intent.getStringExtra("title") ?: "Nox Garage"
-        val text = intent.getStringExtra("text") ?: "Reminder"
+        val text = intent.getStringExtra("text") ?: tr("Reminder", "याद दिलाना")
         setContent {
             NoxTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                         Text(title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         Text(text, fontSize = 20.sp)
-                        BigButton("Stop alarm") { Alarms.stop(this@AlarmActivity, code); finish() }
+                        BigButton(tr("Stop alarm", "अलार्म बंद करें")) { Alarms.stop(this@AlarmActivity, code); finish() }
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.domain.care
 
+import com.noxproject.noxgarage.i18n.tr
 import com.noxproject.noxgarage.domain.units.Units
 import java.time.LocalDate
 
@@ -7,8 +8,8 @@ enum class Urgency { OK, SOON, OVERDUE }
 
 data class Due(val urgency: Urgency, val daysLeft: Long?, val kmLeft: Int?) {
     fun text(units: Units = Units()): String = listOfNotNull(
-        daysLeft?.let { if (it < 0) "${-it} days overdue" else if (it == 0L) "due today" else "$it days left" },
-        kmLeft?.let { if (it < 0) "${units.distance(-it)} ${units.distance} over" else "${units.distance(it)} ${units.distance} left" },
+        daysLeft?.let { if (it < 0) tr("${-it} days overdue", "${-it} दिन ऊपर हो गए") else if (it == 0L) tr("due today", "आज आखिरी तारीख") else tr("$it days left", "${it} दिन बाकी") },
+        kmLeft?.let { if (it < 0) tr("${units.distance(-it)} ${units.distance} over", "${units.distance(-it)} ${units.distance} ज़्यादा हो गए") else tr("${units.distance(it)} ${units.distance} left", "${units.distance(it)} ${units.distance} बाकी") },
     ).joinToString(" · ")
 }
 

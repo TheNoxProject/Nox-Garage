@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.data.backup
 
+import com.noxproject.noxgarage.i18n.tr
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -80,9 +81,9 @@ class Backup(private val context: Context, private val database: NoxDatabase) {
                     }
                 }
             }
-            val data = JSONObject(requireNotNull(json) { "Not a Nox Garage backup" })
-            require(data.optString("app") == "nox-garage") { "Not a Nox Garage backup" }
-            require(data.getInt("schema") <= database.openHelper.readableDatabase.version) { "Made by a newer version of the app" }
+            val data = JSONObject(requireNotNull(json) { tr("Not a Nox Garage backup", "यह Nox Garage का बैकअप नहीं है") })
+            require(data.optString("app") == "nox-garage") { tr("Not a Nox Garage backup", "यह Nox Garage का बैकअप नहीं है") }
+            require(data.getInt("schema") <= database.openHelper.readableDatabase.version) { tr("Made by a newer version of the app", "यह ऐप के नए वर्शन से बना है") }
             tables.forEach { data.getJSONArray(it) }
 
             val oldMedia = mediaFiles()

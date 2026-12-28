@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.home
 
+import com.noxproject.noxgarage.i18n.tr
 import com.noxproject.noxgarage.ui.components.BigButton
 import com.noxproject.noxgarage.data.db.Powertrain
 import com.noxproject.noxgarage.ui.components.LocalUnits
@@ -57,8 +58,8 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
 
     Screen("Nox Garage", null) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Readout("This month's spend", units.money(spend))
-            IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
+            Readout(tr("This month's spend", "इस महीने का खर्च"), units.money(spend))
+            IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, tr("Settings", "सेटिंग")) }
         }
         if (nearest != null) {
             val (vehicle, item) = nearest
@@ -70,8 +71,8 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
         if (headline != null || state.settings.weatherCity == null) {
             HudCard(onClick = onWeather) {
                 Text(
-                    if (headline == null) "Set your city for weather"
-                    else "${state.reading?.temperature?.fmt(0) ?: "—"}° · ${headline.replace("your windscreen", "glass")}"
+                    if (headline == null) tr("Set your city for weather", "मौसम के लिए अपना शहर चुनें")
+                    else "${state.reading?.temperature?.fmt(0) ?: "—"}° · ${headline.replace("your windscreen", "glass").replace("आगे के शीशे", "शीशे")}"
                 )
             }
         }
@@ -79,8 +80,8 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
             val city = state.city
             val petrol = city?.prices?.get("petrol")
             Text(
-                if (city == null || petrol == null) "Fuel prices: tap to set up"
-                else "Petrol ₹${petrol.price.fmt(2)} · ${city.name} · as of ${petrol.asOf}"
+                if (city == null || petrol == null) tr("Fuel prices: tap to set up", "तेल का भाव: चुनने के लिए दबाएँ")
+                else tr("Petrol ₹${petrol.price.fmt(2)} · ${city.name} · as of ${petrol.asOf}", "पेट्रोल ₹${petrol.price.fmt(2)} · ${city.name} · तारीख ${petrol.asOf}")
             )
         }
         state.active.forEach { vehicle ->
@@ -95,20 +96,20 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
                     Column {
                         CareEngine.worst(dues.getValue(vehicle.id).map { it.second })?.let { urgency ->
                             Text(
-                                when (urgency) { Urgency.OK -> "● All good"; Urgency.SOON -> "● Due soon"; else -> "● Overdue" },
+                                when (urgency) { Urgency.OK -> tr("● All good", "● सब ठीक"); Urgency.SOON -> tr("● Due soon", "● तारीख पास है"); else -> tr("● Overdue", "● तारीख निकल गई") },
                                 color = urgency.color, fontSize = 12.sp,
                             )
                         }
                         Text(vehicle.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         if (vehicle.model.isNotBlank()) Text(vehicle.model, color = Muted)
-                        Text(if (vehicle.odometer > 0) units.distanceText(vehicle.odometer) else "No reading yet", color = accent, fontWeight = FontWeight.Bold)
+                        Text(if (vehicle.odometer > 0) units.distanceText(vehicle.odometer) else tr("No reading yet", "अभी रीडिंग नहीं"), color = accent, fontWeight = FontWeight.Bold)
                     }
                 }
             }
             BigButton(
-                if (vehicle.powertrain == Powertrain.ELECTRIC) "Add charge: ${vehicle.name}" else "Add fuel: ${vehicle.name}",
+                if (vehicle.powertrain == Powertrain.ELECTRIC) tr("Add charge: ${vehicle.name}", "चार्ज लिखें: ${vehicle.name}") else tr("Add fuel: ${vehicle.name}", "तेल लिखें: ${vehicle.name}"),
             ) { onFill(vehicle.id) }
         }
-        if (state.active.isEmpty()) Text("All vehicles are archived. Restore one in Settings.", color = Muted)
+        if (state.active.isEmpty()) Text(tr("All vehicles are archived (hidden). Restore one in Settings.", "सभी गाड़ियाँ छिपाई हुई हैं। सेटिंग में किसी को वापस लाएँ।"), color = Muted)
     }
 }

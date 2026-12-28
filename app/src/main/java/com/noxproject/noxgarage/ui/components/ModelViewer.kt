@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.components
 
+import com.noxproject.noxgarage.i18n.tr
 import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.webkit.WebResourceRequest
@@ -29,7 +30,7 @@ fun ModelViewer(path: String, modifier: Modifier) {
     val context = LocalContext.current
     // Phones can lack a working WebView; show a note instead of crashing.
     val available = remember { runCatching { WebView.getCurrentWebViewPackage() != null }.getOrDefault(false) }
-    if (!available) { Text("3D view needs Android System WebView.", color = Muted); return }
+    if (!available) { Text(tr("3D view needs Android System WebView.", "3D देखने के लिए फ़ोन में Android System WebView चाहिए।"), color = Muted); return }
     key(path) {
         AndroidView(
             modifier = modifier,

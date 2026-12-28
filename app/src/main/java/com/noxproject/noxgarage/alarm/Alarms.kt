@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.alarm
 
+import com.noxproject.noxgarage.i18n.tr
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -64,7 +65,7 @@ object Alarms {
         val notifications = context.getSystemService(NotificationManager::class.java)
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Reminder alarms", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CHANNEL, tr("Reminder alarms", "याद दिलाने वाले अलार्म"), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 800, 600)
@@ -83,7 +84,7 @@ object Alarms {
             .setCategory(Notification.CATEGORY_ALARM)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .addAction(Notification.Action.Builder(null, tr("Stop", "बंद करें"), stop).build())
             .setTimeoutAfter(5 * 60_000L)
             .build()
         // Keeps ringing until it is stopped or opened.
@@ -98,7 +99,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Alarms.ring(
             context, intent.getIntExtra("code", TEST_CODE),
-            intent.getStringExtra("title") ?: "Nox Garage", intent.getStringExtra("text") ?: "Reminder",
+            intent.getStringExtra("title") ?: "Nox Garage", intent.getStringExtra("text") ?: tr("Reminder", "याद दिलाना"),
         )
     }
 }

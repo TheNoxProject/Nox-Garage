@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.alarm
 
+import com.noxproject.noxgarage.i18n.tr
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -19,7 +20,7 @@ object AlarmPlan {
                 code = (vehicleId * 100 + kindIndex * 10 + i).toInt(),
                 at = at,
                 title = "$kind · $vehicle",
-                text = when (lead) { 0 -> "Due today"; 1 -> "Due tomorrow"; else -> "Due in $lead days" },
+                text = when (lead) { 0 -> tr("Due today", "आज आखिरी तारीख है"); 1 -> tr("Due tomorrow", "कल आखिरी तारीख है"); else -> tr("Due in $lead days", "${lead} दिन बाकी हैं") },
             )
         }
 }

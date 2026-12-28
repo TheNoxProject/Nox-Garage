@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.data.db
 
+import com.noxproject.noxgarage.i18n.tr
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -9,13 +10,26 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-enum class CareKind(val label: String, val button: String) {
-    SERVICE("Service", "Serviced Today"),
-    PUC("PUC", "Renewed PUC"),
-    INSURANCE("Insurance", "Renewed Insurance"),
+enum class CareKind {
+    SERVICE, PUC, INSURANCE;
+
+    val label get() = when (this) {
+        SERVICE -> tr("Service", "सर्विस")
+        PUC -> tr("PUC (pollution certificate)", "PUC (प्रदूषण सर्टिफ़िकेट)")
+        INSURANCE -> tr("Insurance", "बीमा (इंश्योरेंस)")
+    }
+    val button get() = when (this) {
+        SERVICE -> tr("Service done today", "आज सर्विस हुई")
+        PUC -> tr("PUC renewed", "नया PUC बनवाया")
+        INSURANCE -> tr("Insurance renewed", "बीमा नया कराया")
+    }
 }
 
-enum class PartKind(val label: String) { TYRE("Tyres"), BATTERY("Battery") }
+enum class PartKind {
+    TYRE, BATTERY;
+
+    val label get() = if (this == TYRE) tr("Tyres", "टायर") else tr("Battery", "बैटरी")
+}
 
 /** The next due point. Dates are epoch days. */
 @Entity(

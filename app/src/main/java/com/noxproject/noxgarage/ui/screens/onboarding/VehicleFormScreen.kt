@@ -1,5 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
+import com.noxproject.noxgarage.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.noxproject.noxgarage.ui.theme.Muted
@@ -45,10 +46,10 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
     var modelStatus by rememberSaveable { mutableStateOf("") }
     val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            modelStatus = "Copying…"
+            modelStatus = tr("Copying…", "कॉपी हो रहा है…")
             vm.importModel(uri) { result ->
-                result.onSuccess { model3d = it; modelStatus = "Added. Tap Save vehicle." }
-                    .onFailure { modelStatus = it.message ?: "Couldn't read that file." }
+                result.onSuccess { model3d = it; modelStatus = tr("Added. Tap Save vehicle.", "जुड़ गया। “गाड़ी सेव करें” दबाएँ।") }
+                    .onFailure { modelStatus = it.message ?: tr("Couldn't read that file.", "यह फ़ाइल पढ़ी नहीं जा सकी।") }
             }
         }
     }
@@ -66,36 +67,36 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
     val valid = name.isNotBlank()
 
     NoxTheme(Color(accent)) {
-        Screen(if (existing == null) "Add your vehicle" else "Edit vehicle", onBack) {
-            Field(name, { name = it }, "Name")
-            Field(model, { model = it }, "Model / year")
+        Screen(if (existing == null) tr("Add your vehicle", "अपनी गाड़ी जोड़ें") else tr("Edit vehicle", "गाड़ी की जानकारी बदलें"), onBack) {
+            Field(name, { name = it }, tr("Name", "नाम"))
+            Field(model, { model = it }, tr("Model / year", "मॉडल / साल"))
             Chips(VehicleType.entries, type, { it.label }) { type = it }
             Chips(Powertrain.entries, power, { it.label }) { power = it }
-            Field(odometer, { odometer = it.filter(Char::isDigit) }, "Current odometer (${units.distance})", number = true)
+            Field(odometer, { odometer = it.filter(Char::isDigit) }, tr("Odometer (km meter) reading now (${units.distance})", "ओडोमीटर (km मीटर) की अभी की रीडिंग (${units.distance})"), number = true)
             val capacityLabel = when (power) {
-                Powertrain.ELECTRIC -> "Battery capacity (kWh)"
-                Powertrain.CNG -> "CNG capacity (kg)"
-                Powertrain.PETROL_CNG -> "Petrol tank (L)"
-                else -> "Tank capacity (${units.volume("L")})"
+                Powertrain.ELECTRIC -> tr("Battery size (kWh, electricity units)", "बैटरी कितनी बड़ी है (kWh, बिजली की यूनिट)")
+                Powertrain.CNG -> tr("CNG (gas) tank (kg)", "CNG (गैस) टंकी (kg)")
+                Powertrain.PETROL_CNG -> tr("Petrol tank (L)", "पेट्रोल टंकी (L)")
+                else -> tr("Tank size (${units.volume("L")})", "टंकी कितनी बड़ी है (${units.volume("L")})")
             }
             Field(capacity, { capacity = it }, capacityLabel, number = true)
 
-            Text("Paint colour")
+            Text(tr("Paint colour", "गाड़ी का रंग"))
             PaintPicker(accent, media) { accent = it }
 
             media?.let {
-                FadedPhoto(it, "Vehicle photo", Modifier.fillMaxWidth().height(220.dp))
+                FadedPhoto(it, tr("Vehicle photo", "गाड़ी की फ़ोटो"), Modifier.fillMaxWidth().height(220.dp))
             }
-            OutlinedButton(onClick = pickPhoto) { Text(if (media == null) "Add photo or GIF" else "Change photo") }
-            if (media != null) TextButton(onClick = { media = null }) { Text("Remove photo") }
+            OutlinedButton(onClick = pickPhoto) { Text(if (media == null) tr("Add photo or GIF (moving picture)", "फ़ोटो या GIF (चलती तस्वीर) लगाएँ") else tr("Change photo", "फ़ोटो बदलें")) }
+            if (media != null) TextButton(onClick = { media = null }) { Text(tr("Remove photo", "फ़ोटो हटाएँ")) }
 
-            Text("3D model (optional)")
-            Text("Add a .glb file of your vehicle to turn it around on its page. The app can't find one for you.", color = Muted)
+            Text(tr("3D model (a picture you can turn, optional)", "3D मॉडल (घूमने वाली तस्वीर, ज़रूरी नहीं)"))
+            Text(tr("Add a .glb file of your vehicle to turn it around on its page. The app can't find one for you.", "गाड़ी की .glb (3D मॉडल) फ़ाइल जोड़ें, फिर उसे घुमाकर देख सकते हैं। ऐप खुद यह फ़ाइल नहीं ढूँढ सकता।"), color = Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pickModel.launch(arrayOf("*/*")) }) {
-                    Text(if (model3d == null) "Add 3D model" else "Change model")
+                    Text(if (model3d == null) tr("Add 3D model", "3D मॉडल जोड़ें") else tr("Change model", "मॉडल बदलें"))
                 }
-                if (model3d != null) TextButton(onClick = { model3d = null }) { Text("Remove") }
+                if (model3d != null) TextButton(onClick = { model3d = null }) { Text(tr("Remove", "हटाएँ")) }
             }
             if (modelStatus.isNotEmpty()) Text(modelStatus, color = Muted)
 
@@ -117,7 +118,7 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
                     )
                     onDone()
                 },
-            ) { Text("Save vehicle") }
+            ) { Text(tr("Save vehicle", "गाड़ी सेव करें")) }
         }
     }
 }

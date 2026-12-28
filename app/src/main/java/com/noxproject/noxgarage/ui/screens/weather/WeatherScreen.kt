@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.screens.weather
 
+import com.noxproject.noxgarage.i18n.tr
+import com.noxproject.noxgarage.i18n.Lang
 import com.noxproject.noxgarage.ui.components.LocalUnits
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -64,31 +66,31 @@ fun WeatherScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, onBa
     NoxTheme(Color(vehicle?.accentColor ?: PaintPresets[0].second)) {
         val accent = MaterialTheme.colorScheme.primary
         val twoWheeler = vehicle?.vehicleType == VehicleType.TWO_WHEELER
-        Screen("Weather", onBack) {
+        Screen(tr("Weather", "मौसम"), onBack) {
             val reading = state.reading
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(settings.weatherCity ?: "No city chosen", fontWeight = FontWeight.Bold)
+                    Text(settings.weatherCity ?: tr("No city chosen", "कोई शहर नहीं चुना"), fontWeight = FontWeight.Bold)
                     if (reading != null) Text(
-                        "Updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(settings.forecastAt)),
+                        tr("Updated ", "अपडेट: ") + DateFormat.getTimeInstance(DateFormat.SHORT, Lang.locale).format(Date(settings.forecastAt)),
                         color = Muted, fontSize = 13.sp,
                     )
                 }
                 IconButton(
                     enabled = !settings.offlineOnly && settings.weatherCity != null,
                     onClick = {
-                        status = "Refreshing…"
-                        vm.refreshWeather { status = if (it) "" else "Couldn't update." }
+                        status = tr("Refreshing…", "ताज़ा हो रहा है…")
+                        vm.refreshWeather { status = if (it) "" else tr("Couldn't update.", "अपडेट नहीं हो सका।") }
                     },
-                ) { Icon(Icons.Filled.Refresh, "Refresh weather") }
-                IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, "Change city") }
+                ) { Icon(Icons.Filled.Refresh, tr("Refresh weather", "मौसम ताज़ा करें")) }
+                IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, tr("Change city", "शहर बदलें")) }
             }
             if (status.isNotEmpty()) Text(status, color = Muted)
-            if (settings.offlineOnly) Text("Offline Only Mode is on. Weather is not updated.", color = Muted)
+            if (settings.offlineOnly) Text(tr("Offline Only Mode (no internet) is on. Weather is not updated.", "“सिर्फ़ ऑफ़लाइन” (बिना इंटरनेट) चालू है। मौसम अपडेट नहीं होगा।"), color = Muted)
 
             if (reading == null) {
                 Text(
-                    if (settings.weatherCity == null) "Tap the pencil to set your city." else "No recent reading.",
+                    if (settings.weatherCity == null) tr("Tap the pencil to set your city.", "शहर चुनने के लिए पेंसिल दबाएँ।") else tr("No recent reading.", "अभी की जानकारी नहीं है।"),
                     color = Muted,
                 )
             } else {
@@ -103,27 +105,27 @@ fun WeatherScreen(vm: GarageViewModel, state: GarageState, vehicleId: Long, onBa
                 )
                 now.advice(twoWheeler).forEach { Text(it, color = Soft, fontSize = 14.sp) }
 
-                Line(if (twoWheeler) "Visor mist" else "Windscreen mist",
-                    when (now.mist) { Mist.HIGH -> "High"; Mist.LIGHT -> "Light"; Mist.NONE -> "Low" }, now.mist != Mist.NONE)
+                Line(if (twoWheeler) tr("Visor mist", "हेलमेट के शीशे पर धुंध") else tr("Windscreen mist", "आगे के शीशे पर धुंध"),
+                    when (now.mist) { Mist.HIGH -> tr("High", "ज़्यादा"); Mist.LIGHT -> tr("Light", "हल्की"); Mist.NONE -> tr("Low", "कम") }, now.mist != Mist.NONE)
                 val units = LocalUnits.current
                 val visibility = reading.visibility?.let {
                     "${(it / if (units.miles) 1609.344 else 1000.0).fmt()} ${units.distance}"
-                } ?: "no data"
-                Line("Visibility", (if (now.fog) "Fog · " else "") + visibility, now.fog)
-                Line("Rain, next 3 hours", reading.rainChance?.let { "$it%" } ?: "no data", now.rain)
-                Line("Humidity", reading.humidity?.let { "${it.fmt(0)}%" } ?: "no data", false)
-                Line("Dew point", reading.dewPoint?.let { "${it.fmt(0)}°" } ?: "no data", false)
+                } ?: tr("no data", "जानकारी नहीं")
+                Line(tr("How far you can see", "कितनी दूर तक दिखेगा"), (if (now.fog) tr("Fog · ", "कोहरा · ") else "") + visibility, now.fog)
+                Line(tr("Rain, next 3 hours", "अगले 3 घंटे में बारिश"), reading.rainChance?.let { "$it%" } ?: tr("no data", "जानकारी नहीं"), now.rain)
+                Line(tr("Humidity (moisture in air)", "नमी (हवा में पानी)"), reading.humidity?.let { "${it.fmt(0)}%" } ?: tr("no data", "जानकारी नहीं"), false)
+                Line(tr("Dew point (when dew forms)", "ओस बिंदु (जिस गर्मी पर ओस जमती है)"), reading.dewPoint?.let { "${it.fmt(0)}°" } ?: tr("no data", "जानकारी नहीं"), false)
 
                 if (reading.hours.isNotEmpty()) {
-                    Text("NEXT ${reading.hours.size} HOURS", color = Muted, fontSize = 12.sp)
-                    val clock = SimpleDateFormat("h a", Locale.getDefault())
+                    Text(tr("NEXT ${reading.hours.size} HOURS", "अगले ${reading.hours.size} घंटे"), color = Muted, fontSize = 12.sp)
+                    val clock = SimpleDateFormat("h a", Lang.locale)
                     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) {
                         reading.hours.forEach { hour ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(clock.format(Date(hour.time * 1000)), color = Muted, fontSize = 12.sp)
                                 Text(hour.temperature?.let { "${it.fmt(0)}°" } ?: "—", fontWeight = FontWeight.Bold)
                                 Text(describeWeather(hour.weatherCode), fontSize = 12.sp, color = Soft)
-                                Text(hour.rainChance?.let { "Rain $it%" } ?: "", fontSize = 12.sp, color = accent)
+                                Text(hour.rainChance?.let { tr("Rain $it%", "बारिश ${it}%") } ?: "", fontSize = 12.sp, color = accent)
                             }
                         }
                     }
@@ -152,37 +154,37 @@ private fun CityDialog(vm: GarageViewModel, offline: Boolean, onDone: () -> Unit
 
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Change city") },
+        title = { Text(tr("Change city", "शहर बदलें")) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 if (!offline) {
-                    Field(query, { query = it }, "City name")
+                    Field(query, { query = it }, tr("City name", "शहर का नाम"))
                     TextButton(enabled = query.isNotBlank(), onClick = {
-                        status = "Searching…"
+                        status = tr("Searching…", "ढूँढ रहे हैं…")
                         vm.searchPlaces(query.trim()) {
                             places = it.orEmpty()
-                            status = when { it == null -> "Search failed."; it.isEmpty() -> "No match."; else -> "" }
+                            status = when { it == null -> tr("Search failed.", "खोज नहीं हो सकी।"); it.isEmpty() -> tr("No match.", "कुछ नहीं मिला।"); else -> "" }
                         }
-                    }) { Text("Search") }
+                    }) { Text(tr("Search", "ढूँढें")) }
                     places.forEach { place ->
                         HudCard(onClick = { vm.setPlace(place.name, place.latitude, place.longitude); onDone() }) {
                             Text("${place.name}, ${place.region}")
                         }
                     }
                     if (status.isNotEmpty()) Text(status, color = Muted)
-                    TextButton(onClick = { coordinates = !coordinates }) { Text("Enter coordinates instead") }
+                    TextButton(onClick = { coordinates = !coordinates }) { Text(tr("Enter map position (coordinates) instead", "इसकी जगह नक्शे के निर्देशांक (coordinates) डालें")) }
                 }
                 if (coordinates || offline) {
                     // Signed values need the text keyboard.
-                    Field(latitude, { latitude = it }, "Latitude")
-                    Field(longitude, { longitude = it }, "Longitude")
+                    Field(latitude, { latitude = it }, tr("Latitude (north-south number)", "अक्षांश (latitude)"))
+                    Field(longitude, { longitude = it }, tr("Longitude (east-west number)", "देशांतर (longitude)"))
                     TextButton(enabled = lat != null && lon != null, onClick = {
-                        vm.setPlace("My location", lat!!, lon!!); onDone()
-                    }) { Text("Use these") }
+                        vm.setPlace(tr("My location", "मेरी जगह"), lat!!, lon!!); onDone()
+                    }) { Text(tr("Use these", "यही रखें")) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDone) { Text(tr("Close", "बंद करें")) } },
     )
 }
 

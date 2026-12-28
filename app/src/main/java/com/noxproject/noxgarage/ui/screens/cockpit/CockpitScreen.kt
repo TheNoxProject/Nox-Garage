@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.screens.cockpit
 
+import com.noxproject.noxgarage.i18n.tr
+import com.noxproject.noxgarage.i18n.Lang
 import com.noxproject.noxgarage.ui.components.ModelViewer
 import androidx.compose.foundation.layout.Column
 import com.noxproject.noxgarage.ui.components.LocalUnits
@@ -90,10 +92,10 @@ fun CockpitScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onEdit) {
                         Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
-                        Text("  Edit")
+                        Text(tr("  Edit", "  बदलें"))
                     }
                     OutlinedButton(onClick = pickPhoto) {
-                        Text(if (vehicle.mediaPath == null) "Add photo" else "Change photo")
+                        Text(if (vehicle.mediaPath == null) tr("Add photo", "फ़ोटो लगाएँ") else tr("Change photo", "फ़ोटो बदलें"))
                     }
                 }
                 val twoWheeler = vehicle.vehicleType == VehicleType.TWO_WHEELER
@@ -117,21 +119,21 @@ fun CockpitScreen(
                     }
                 }
                 if (model != null) TextButton(onClick = { flat = !flat }) {
-                    Text(if (flat) "Show 3D model" else "Show photo")
+                    Text(if (flat) tr("Show 3D model", "3D मॉडल देखें") else tr("Show photo", "फ़ोटो देखें"))
                 }
-                vehicle.photoCredit?.let { Text("Photo: $it", color = Muted, fontSize = 11.sp) }
+                vehicle.photoCredit?.let { Text(tr("Photo: $it", "फ़ोटो: ${it}"), color = Muted, fontSize = 11.sp) }
                 Text(
-                    if (vehicle.odometer > 0) units.distanceText(vehicle.odometer) else "Add odometer reading",
+                    if (vehicle.odometer > 0) units.distanceText(vehicle.odometer) else tr("Add odometer (km meter) reading", "ओडोमीटर (km मीटर) की रीडिंग लिखें"),
                     fontSize = if (vehicle.odometer > 0) 36.sp else 20.sp, fontWeight = FontWeight.ExtraBold,
                     color = if (vehicle.odometer > 0) Color.White else accent,
                     modifier = Modifier.fillMaxWidth().clickable { editingOdometer = true }.padding(vertical = 4.dp),
                 )
                 if (vehicle.capacity <= 0) {
-                    TextButton(onClick = onEdit) { Text("Add tank size to see range") }
+                    TextButton(onClick = onEdit) { Text(tr("Add tank size to see how far it can go", "कितना चलेगी, यह देखने के लिए टंकी का साइज़ लिखें")) }
                 }
 
                 CareReadouts(dues)
-                Tabs(listOf("Overview", "Logs", "Notebook", "Glovebox"), tab) { tab = it }
+                Tabs(listOf(tr("Summary", "सार"), tr("History", "रिकॉर्ड"), tr("Notes", "नोट"), tr("Details", "जानकारी")), tab) { tab = it }
                 when (tab) {
                     0 -> {
                         val reading = state.reading
@@ -140,16 +142,16 @@ fun CockpitScreen(
                                 when {
                                     reading != null -> "${reading.temperature?.fmt(0) ?: "—"}° · " +
                                         ConditionsEvaluator.evaluate(reading).headline(twoWheeler)
-                                    state.settings.weatherCity == null -> "Set your city for weather"
-                                    else -> "Weather · no recent reading"
+                                    state.settings.weatherCity == null -> tr("Set your city for weather", "मौसम के लिए अपना शहर चुनें")
+                                    else -> tr("Weather · no recent reading", "मौसम · अभी जानकारी नहीं")
                                 }
                             )
                         }
                         if (vehicle.powertrain == Powertrain.PETROL_CNG) {
                             val cost = MileageEngine.combinedCostPerKm(logs.map { it.toFill() })
                             HudCard(border = accent) {
-                                Readout("Combined fuel cost", cost?.let { "${units.money(units.perDistance(it), 2)}/${units.distance}" } ?: "—",
-                                    hint = "Per-fuel mileage is hidden: the odometer can't be split between fuels")
+                                Readout(tr("Combined fuel cost", "दोनों ईंधन का कुल खर्च"), cost?.let { "${units.money(units.perDistance(it), 2)}/${units.distance}" } ?: "—",
+                                    hint = tr("Per-fuel mileage is hidden: the odometer can't be split between fuels", "पेट्रोल और CNG का माइलेज अलग-अलग नहीं निकल सकता, क्योंकि km मीटर एक ही है"))
                             }
                         } else {
                             val fuel = vehicle.powertrain.fuels.first()
@@ -158,23 +160,23 @@ fun CockpitScreen(
                             val stats = MileageEngine.compute(logs.map { it.toFill() })
                             HudCard(border = accent) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Readout("Full-to-full", stats.fullToFull?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f), unit)
-                                    Readout("Rolling", stats.rolling?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f),
-                                        if (stats.rolling != null) "over ${units.distanceText(stats.rollingDistance)}" else unit)
-                                    Readout("MID claimed", stats.midLatest?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f),
+                                    Readout(tr("Full-to-full", "फुल से फुल"), stats.fullToFull?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f), unit)
+                                    Readout(tr("Recent average", "हाल का औसत"), stats.rolling?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f),
+                                        if (stats.rolling != null) tr("over ${units.distanceText(stats.rollingDistance)}", "पिछले ${units.distanceText(stats.rollingDistance)}") else unit)
+                                    Readout(tr("Dashboard (MID) says", "मीटर स्क्रीन (MID) वाला"), stats.midLatest?.let(::shown)?.fmt() ?: "—", Modifier.weight(1f),
                                         stats.midOffset?.let {
-                                            "${if (it >= 0) "+" else ""}${shown(it).fmt()} ${if (it >= 0) "optimistic" else "pessimistic"}"
+                                            "${if (it >= 0) "+" else ""}${shown(it).fmt()} ${if (it >= 0) tr("higher", "ज़्यादा") else tr("lower", "कम")}"
                                         } ?: unit)
                                 }
                             }
                             HudCard {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Readout("Fuel cost", stats.costPerKm?.let { units.money(units.perDistance(it), 2) } ?: "—", Modifier.weight(1f), "per ${units.distance}")
-                                    Readout("Est. range", stats.rangeAverage?.takeIf { vehicle.capacity > 0 }?.let { units.distanceText((it * vehicle.capacity).toInt()) } ?: "—",
+                                    Readout(tr("Fuel cost", "तेल का खर्च"), stats.costPerKm?.let { units.money(units.perDistance(it), 2) } ?: "—", Modifier.weight(1f), tr("per ${units.distance}", "हर ${units.distance}"))
+                                    Readout(tr("Can go about", "अंदाज़न कितना चलेगी"), stats.rangeAverage?.takeIf { vehicle.capacity > 0 }?.let { units.distanceText((it * vehicle.capacity).toInt()) } ?: "—",
                                         Modifier.weight(1f), when {
-                                            vehicle.capacity <= 0 -> "add tank size"
-                                            fuel == FuelKind.ELECTRIC -> "full charge"
-                                            else -> "full tank"
+                                            vehicle.capacity <= 0 -> tr("add tank size", "टंकी का साइज़ लिखें")
+                                            fuel == FuelKind.ELECTRIC -> tr("full charge", "फुल चार्ज पर")
+                                            else -> tr("full tank", "फुल टंकी पर")
                                         })
                                 }
                             }
@@ -185,10 +187,10 @@ fun CockpitScreen(
                         PartsSection(vm, state, vehicle, today)
                     }
                     1 -> {
-                        Tabs(listOf("Fuel", "Service", "Mods"), logKind) { logKind = it }
+                        Tabs(listOf(tr("Fuel", "तेल"), tr("Service", "सर्विस"), tr("Changes", "बदलाव")), logKind) { logKind = it }
                         when (logKind) {
                             0 -> {
-                            if (logs.isEmpty()) Text("No entries yet. Tap + to add your first.", color = Muted)
+                            if (logs.isEmpty()) Text(tr("Nothing written yet. Use the button below to add the first.", "अभी कुछ नहीं लिखा। नीचे का बटन दबाकर पहली बार लिखें।"), color = Muted)
                             logs.forEach { log ->
                                 HudCard(onClick = { onFill(log.id) }) {
                                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -196,9 +198,9 @@ fun CockpitScreen(
                                         Text(units.money(log.amount), fontWeight = FontWeight.Bold)
                                     }
                                     Text(
-                                        "${DateFormat.getDateInstance().format(Date(log.date))} · ${units.quantity(log.quantity, log.fuel.unit).fmt(2)} ${units.volume(log.fuel.unit)}" +
-                                            " · ${if (log.isFull) "Full" else "Partial"}" +
-                                            if (log.missedPrevious) " · missed fill before" else "",
+                                        "${DateFormat.getDateInstance(DateFormat.MEDIUM, Lang.locale).format(Date(log.date))} · ${units.quantity(log.quantity, log.fuel.unit).fmt(2)} ${units.volume(log.fuel.unit)}" +
+                                            " · ${if (log.isFull) tr("Full tank", "फुल टंकी") else tr("Not full", "फुल नहीं")}" +
+                                            if (log.missedPrevious) tr(" · one fill before was not written", " · इससे पहले की एक भराई नहीं लिखी") else "",
                                         color = Muted, fontSize = 13.sp,
                                     )
                                     if (log.note.isNotBlank()) Text(log.note, color = Muted, fontSize = 13.sp)
@@ -215,8 +217,8 @@ fun CockpitScreen(
                 Spacer(Modifier.height(132.dp))
             }
             Column(Modifier.align(Alignment.BottomCenter).background(Color.Black).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                BigButton(if (vehicle.powertrain == Powertrain.ELECTRIC) "Add charge" else "Add fuel") { onFill(0) }
-                TextButton(onClick = { quick = true }, modifier = Modifier.fillMaxWidth()) { Text("Add something else") }
+                BigButton(if (vehicle.powertrain == Powertrain.ELECTRIC) tr("Add charge", "चार्ज लिखें") else tr("Add fuel", "तेल लिखें")) { onFill(0) }
+                TextButton(onClick = { quick = true }, modifier = Modifier.fillMaxWidth()) { Text(tr("Add something else", "कुछ और लिखें")) }
             }
         }
 
@@ -238,7 +240,7 @@ fun CockpitScreen(
             var text by remember { mutableStateOf(if (vehicle.odometer > 0) units.distance(vehicle.odometer).toString() else "") }
             AlertDialog(
                 onDismissRequest = { editingOdometer = false },
-                title = { Text("Update odometer") },
+                title = { Text(tr("Update odometer (km meter)", "ओडोमीटर (km मीटर) बदलें")) },
                 text = {
                     Field(text, { text = it.filter(Char::isDigit) }, units.distance, number = true,
                         supporting = text.toIntOrNull()?.let { MileageEngine.odometerWarning(it, units.distance(vehicle.odometer), units.distance) })
@@ -247,9 +249,9 @@ fun CockpitScreen(
                     TextButton(onClick = {
                         units.km(text, vehicle.odometer)?.let { vm.setOdometer(id, it) }
                         editingOdometer = false
-                    }) { Text("Save") }
+                    }) { Text(tr("Save", "सेव करें")) }
                 },
-                dismissButton = { TextButton(onClick = { editingOdometer = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { editingOdometer = false }) { Text(tr("Cancel", "रहने दें")) } },
             )
         }
     }
