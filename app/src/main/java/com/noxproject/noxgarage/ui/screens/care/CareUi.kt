@@ -1,5 +1,13 @@
 package com.noxproject.noxgarage.ui.screens.care
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
+import android.widget.Toast
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalContext
+import com.noxproject.noxgarage.ui.screens.settings.rememberNotificationGate
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -113,6 +121,21 @@ fun ConfirmDelete(what: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
     )
 }
 
+/** Opens the calendar app with an all-day event filled in; no calendar permission is needed. */
+private fun addToCalendar(context: Context, title: String, day: Long) {
+    val start = day * 86_400_000L
+    val event = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE, title)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 86_400_000L)
+        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+    try {
+        context.startActivity(event)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "No calendar app found", Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 fun CareReadouts(dues: List<Pair<CareKind, Due>>) {
     val health = CareEngine.health(dues.map { it.second })
@@ -128,6 +151,8 @@ fun ComplianceCards(
     vm: GarageViewModel, state: GarageState, vehicle: VehicleEntity, today: Long, onRenew: (CareKind) -> Unit,
 ) {
     var editing by remember { mutableStateOf<CareKind?>(null) }
+    val gate = rememberNotificationGate()
+    val context = LocalContext.current
     val items = state.care.compliance.filter { it.vehicleId == vehicle.id }.associateBy { it.kind }
     CareKind.entries.forEach { kind ->
         val item = items[kind]
@@ -139,6 +164,17 @@ fun ComplianceCards(
             }
             if (due != null) Text(due.text(), color = due.urgency.color)
             item?.dueDay?.let { Text("Due ${dayText(it)}" + (item.dueKm?.let { km -> " or $km km" } ?: ""), color = Muted, fontSize = 13.sp) }
+            val day = item?.dueDay
+            if (day != null) {
+                val key = "${vehicle.id}:${kind.name}"
+                val on = key in state.settings.alarms
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text("Alarm")
+                    Switch(on, { wanted -> if (wanted) gate { vm.setAlarm(key, true) } else vm.setAlarm(key, false) })
+                }
+                if (on && day <= today) Text("No alarm left to ring for this date.", color = Muted, fontSize = 13.sp)
+                TextButton(onClick = { addToCalendar(context, "${kind.label} due: ${vehicle.name}", day) }) { Text("Add to calendar") }
+            }
             OutlinedButton(onClick = { onRenew(kind) }) { Text(kind.button) }
         }
     }

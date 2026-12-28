@@ -123,6 +123,13 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
     fun renew(entry: ServiceLogEntity, next: ComplianceEntity, noteIds: List<Long>) =
         viewModelScope.launch { repo.renew(entry, next, noteIds) }
 
+    fun setAlarm(key: String, on: Boolean) = viewModelScope.launch { repo.prefs.setAlarm(key, on) }
+    fun setLock(salt: String?, hash: String?) = viewModelScope.launch { repo.prefs.setLock(salt, hash) }
+    fun setBiometric(value: Boolean) = viewModelScope.launch { repo.prefs.setBiometric(value) }
+    fun exportBackup(uri: Uri, onDone: (String?) -> Unit) = viewModelScope.launch { onDone(repo.exportBackup(uri)) }
+    fun restoreBackup(uri: Uri, onDone: (String?) -> Unit) = viewModelScope.launch { onDone(repo.restoreBackup(uri)) }
+    fun wipe(onDone: () -> Unit) = viewModelScope.launch { repo.wipe(); onDone() }
+
     fun move(vehicle: VehicleEntity, delta: Int) = viewModelScope.launch {
         val list = state.value.vehicles.toMutableList()
         val from = list.indexOfFirst { it.id == vehicle.id }

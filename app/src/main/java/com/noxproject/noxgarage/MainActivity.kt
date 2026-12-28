@@ -1,6 +1,18 @@
 package com.noxproject.noxgarage
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.WindowManager
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import com.noxproject.noxgarage.security.LockScreen
+import com.noxproject.noxgarage.ui.screens.settings.AlarmsScreen
+import com.noxproject.noxgarage.ui.screens.settings.BackupScreen
+import com.noxproject.noxgarage.ui.screens.settings.LockSettingsScreen
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.ComponentActivity
@@ -34,7 +46,49 @@ import com.noxproject.noxgarage.ui.screens.settings.PricesScreen
 import com.noxproject.noxgarage.ui.screens.settings.SettingsScreen
 import com.noxproject.noxgarage.ui.theme.NoxTheme
 
+/** How long the app may be left before it locks again. */
+private const val GRACE = 60_000L
+
 class MainActivity : ComponentActivity() {
+    private var unlocked by mutableStateOf(false)
+    private var leftAt = 0L
+
+    override fun onStart() {
+        super.onStart()
+        if (leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > GRACE) unlocked = false
+        leftAt = 0L
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) leftAt = SystemClock.elapsedRealtime()
+    }
+
+    /** Shows the lock in place of the app when a PIN is set. */
+    @androidx.compose.runtime.Composable
+    private fun Gate() {
+        val vm: GarageViewModel = viewModel()
+        val state by vm.state.collectAsStateWithLifecycle()
+        if (!state.loaded) return
+        val salt = state.settings.pinSalt
+        val hash = state.settings.pinHash
+        // Hides the contents from the recent-apps preview and screenshots.
+        LaunchedEffect(hash) {
+            if (hash != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        // Turning the lock on must not lock out the person who just did it.
+        var wasOff by remember { mutableStateOf(false) }
+        if (hash == null) wasOff = true
+        else if (wasOff) { wasOff = false; unlocked = true }
+        val pages = rememberSaveableStateHolder()
+        when {
+            salt == null || hash == null || unlocked || wasOff ->
+                pages.SaveableStateProvider("app") { NoxNav() }
+            else -> LockScreen(salt, hash, state.settings.biometric) { unlocked = true }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(android.graphics.Color.BLACK)
@@ -42,7 +96,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             NoxTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    Box(Modifier.safeDrawingPadding()) { NoxNav() }
+                    Box(Modifier.safeDrawingPadding()) { Gate() }
                 }
             }
         }
@@ -75,6 +129,10 @@ private fun NoxNav() {
             }
         }
         composable("home") {
+            if (state.vehicles.isEmpty()) LaunchedEffect(Unit) {
+                delay(500)
+                nav.navigate("welcome") { popUpTo(nav.graph.id) { inclusive = true } }
+            }
             HomeScreen(
                 state, onOpen = { nav.navigate("cockpit/$it") }, onSettings = { nav.navigate("settings") },
                 onWeather = { nav.navigate("weather") },
@@ -115,5 +173,10 @@ private fun NoxNav() {
         }
         composable("prices") { PricesScreen(vm, state, back) }
         composable("about") { AboutScreen(back) }
+        composable("alarms") { AlarmsScreen(back) }
+        composable("lock") { LockSettingsScreen(vm, state, back) }
+        composable("backup") {
+            BackupScreen(vm, back) { nav.navigate("home") { popUpTo(nav.graph.id) { inclusive = true } } }
+        }
     }
 }

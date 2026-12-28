@@ -1,6 +1,11 @@
 package com.noxproject.noxgarage.data.repository
 
 import android.content.Context
+import com.noxproject.noxgarage.alarm.AlarmPlan
+import com.noxproject.noxgarage.alarm.Ring
+import com.noxproject.noxgarage.data.backup.Backup
+import org.json.JSONObject
+import java.time.ZoneId
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import com.noxproject.noxgarage.data.db.FuelLogEntity
@@ -138,6 +143,35 @@ class GarageRepository(private val context: Context) {
     suspend fun deleteService(id: Long) = care.deleteService(id)
     suspend fun deleteNote(id: Long) = care.deleteNote(id)
     suspend fun deleteMod(id: Long) = care.deleteMod(id)
+
+    private val backup = Backup(context, database)
+
+    suspend fun exportBackup(uri: Uri): String? = guarded { backup.export(uri, prefs.exported()) }
+    suspend fun restoreBackup(uri: Uri): String? = guarded { prefs.imported(backup.restore(uri)) }
+    suspend fun wipe(): String? = guarded { backup.wipe(); prefs.imported(JSONObject()) }
+
+    private suspend fun guarded(block: suspend () -> Unit): String? = withContext(Dispatchers.IO) {
+        try {
+            block()
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    /** Every future ring for due dates whose alarm is on. Archived vehicles stay quiet. */
+    suspend fun rings(now: Long, zone: ZoneId): List<Ring> {
+        val on = prefs.settings.first().alarms
+        val active = vehicles.first().filterNot { it.archived }.associateBy { it.id }
+        return compliance.first().flatMap { item ->
+            val vehicle = active[item.vehicleId]
+            val day = item.dueDay
+            if (vehicle == null || day == null || "${item.vehicleId}:${item.kind.name}" !in on) emptyList()
+            else AlarmPlan.rings(vehicle.id, item.kind.ordinal, item.kind.label, vehicle.name, day, now, zone)
+        }
+    }
 
     /** Writes the history entry, moves the next due point and clears the notes it covered. */
     suspend fun renew(entry: ServiceLogEntity, next: ComplianceEntity, noteIds: List<Long>) {

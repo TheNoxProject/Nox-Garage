@@ -7,6 +7,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.map
 
 private val Context.store by preferencesDataStore("nox_prefs")
@@ -22,6 +26,11 @@ data class Settings(
     val forecast: String? = null,
     val forecastAt: Long = 0,
     val districtFeed: String? = null,
+    /** "vehicleId:KIND" for each due date whose alarm is on. */
+    val alarms: Set<String> = emptySet(),
+    val pinSalt: String? = null,
+    val pinHash: String? = null,
+    val biometric: Boolean = false,
 )
 
 class Prefs(private val context: Context) {
@@ -36,11 +45,52 @@ class Prefs(private val context: Context) {
     private val forecast = stringPreferencesKey("forecast")
     private val forecastAt = longPreferencesKey("forecast_at")
     private val districts = stringPreferencesKey("district_feed")
+    private val alarms = stringSetPreferencesKey("alarms")
+    private val pinSalt = stringPreferencesKey("pin_salt")
+    private val pinHash = stringPreferencesKey("pin_hash")
+    private val biometric = booleanPreferencesKey("biometric")
+
+    suspend fun setAlarm(key: String, on: Boolean) {
+        context.store.edit { it[alarms] = if (on) it[alarms].orEmpty() + key else it[alarms].orEmpty() - key }
+    }
+
+    suspend fun setLock(salt: String?, hash: String?) {
+        context.store.edit {
+            if (salt == null || hash == null) { it.remove(pinSalt); it.remove(pinHash); it.remove(biometric) }
+            else { it[pinSalt] = salt; it[pinHash] = hash }
+        }
+    }
+
+    suspend fun setBiometric(value: Boolean) { context.store.edit { it[biometric] = value } }
+
+    /** What travels in a backup. The PIN never does. */
+    suspend fun exported(): JSONObject {
+        val s = settings.first()
+        return JSONObject().put("offlineOnly", s.offlineOnly).put("fuelCity", s.fuelCity)
+            .put("weatherCity", s.weatherCity).put("latitude", s.latitude).put("longitude", s.longitude)
+            .put("alarms", JSONArray(s.alarms.toList()))
+    }
+
+    suspend fun imported(json: JSONObject) {
+        context.store.edit {
+            it[offline] = json.optBoolean("offlineOnly", false)
+            if (json.has("fuelCity")) it[city] = json.getString("fuelCity") else it.remove(city)
+            if (json.has("weatherCity") && json.has("latitude") && json.has("longitude")) {
+                it[place] = json.getString("weatherCity")
+                it[lat] = json.getDouble("latitude")
+                it[lon] = json.getDouble("longitude")
+            } else { it.remove(place); it.remove(lat); it.remove(lon) }
+            it.remove(forecast); it.remove(forecastAt)
+            val list = json.optJSONArray("alarms")
+            it[alarms] = if (list == null) emptySet() else (0 until list.length()).map { i -> list.getString(i) }.toSet()
+        }
+    }
 
     val settings = context.store.data.map {
         Settings(
             it[offline] ?: false, it[city], it[feed], it[fetched] ?: 0,
             it[place], it[lat], it[lon], it[forecast], it[forecastAt] ?: 0, it[districts],
+            it[alarms] ?: emptySet(), it[pinSalt], it[pinHash], it[biometric] ?: false,
         )
     }
 
