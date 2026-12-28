@@ -20,7 +20,7 @@ class Backup(private val context: Context, private val database: NoxDatabase) {
     private val tables = listOf("vehicles", "fuel_logs", "compliance", "service_logs", "notebook", "mods", "parts", "glovebox")
 
     /** Columns that point at a stored picture. */
-    private val files = mapOf("vehicles" to "mediaPath", "fuel_logs" to "receiptPath")
+    private val files = mapOf("vehicles" to listOf("mediaPath", "modelPath"), "fuel_logs" to listOf("receiptPath"))
 
     fun export(uri: Uri, settings: JSONObject) {
         val db = database.openHelper.readableDatabase
@@ -41,7 +41,7 @@ class Backup(private val context: Context, private val database: NoxDatabase) {
                                 else -> row.put(name, cursor.getString(i))
                             }
                         }
-                        files[table]?.takeIf { row.has(it) }?.let { column ->
+                        files[table].orEmpty().filter { row.has(it) }.forEach { column ->
                             val file = File(row.getString(column))
                             if (file.isFile) media += file
                             row.put(column, file.name)
@@ -125,7 +125,7 @@ class Backup(private val context: Context, private val database: NoxDatabase) {
                             is Number -> values.put(key, value.toDouble())
                             is String -> values.put(
                                 key,
-                                if (files[table] == key) File(context.filesDir, File(value).name).absolutePath
+                                if (key in files[table].orEmpty()) File(context.filesDir, File(value).name).absolutePath
                                 else value,
                             )
                         }

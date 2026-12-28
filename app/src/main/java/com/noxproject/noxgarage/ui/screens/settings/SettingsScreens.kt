@@ -174,6 +174,10 @@ fun AboutScreen(onBack: () -> Unit) {
             Text("OpenFuel by SHN2004, MIT licence")
         }
         HudCard {
+            Text("3D viewer", fontWeight = FontWeight.Bold)
+            Text("model-viewer by Google, Apache 2.0 licence")
+        }
+        HudCard {
             Text("Typeface", fontWeight = FontWeight.Bold)
             Text("Saira, SIL Open Font License 1.1", color = Muted)
         }

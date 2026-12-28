@@ -155,6 +155,9 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshPrices(onDone: (String?) -> Unit) =
         viewModelScope.launch { onDone(repo.refreshPrices(force = true)) }
 
+    fun importModel(uri: Uri, onDone: (Result<String>) -> Unit) =
+        viewModelScope.launch { onDone(repo.importModel(uri)) }
+
     fun importMedia(uri: Uri, onDone: (String?) -> Unit) =
         viewModelScope.launch { onDone(repo.importMedia(uri)) }
 }

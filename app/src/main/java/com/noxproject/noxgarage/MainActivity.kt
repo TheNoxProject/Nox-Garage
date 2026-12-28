@@ -149,6 +149,7 @@ private fun NoxNav() {
                 state, onOpen = { nav.navigate("cockpit/$it") }, onSettings = { nav.navigate("settings") },
                 onWeather = { nav.navigate("weather") },
                 onPrices = { nav.navigate("prices") },
+                onFill = { nav.navigate("fill/$it?log=0") },
             )
         }
         composable("cockpit/{id}", listOf(idArg)) {

@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.screens.home
 
+import com.noxproject.noxgarage.ui.components.BigButton
+import com.noxproject.noxgarage.data.db.Powertrain
 import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +39,7 @@ import com.noxproject.noxgarage.domain.care.Urgency
 import com.noxproject.noxgarage.ui.screens.care.color
 
 @Composable
-fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit, onPrices: () -> Unit) {
+fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit, onPrices: () -> Unit, onFill: (Long) -> Unit) {
     val monthStart = Calendar.getInstance().apply {
         set(Calendar.DAY_OF_MONTH, 1)
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -103,6 +105,9 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
                     }
                 }
             }
+            BigButton(
+                if (vehicle.powertrain == Powertrain.ELECTRIC) "Add charge: ${vehicle.name}" else "Add fuel: ${vehicle.name}",
+            ) { onFill(vehicle.id) }
         }
         if (state.active.isEmpty()) Text("All vehicles are archived. Restore one in Settings.", color = Muted)
     }

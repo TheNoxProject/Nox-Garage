@@ -49,6 +49,8 @@ data class VehicleEntity(
     val archived: Boolean = false,
     /** Attribution for a downloaded photo. */
     val photoCredit: String? = null,
+    /** A .glb file for the 3D view. */
+    val modelPath: String? = null,
 )
 
 @Entity(
@@ -103,7 +105,7 @@ interface GarageDao {
 @Database(
     entities = [VehicleEntity::class, FuelLogEntity::class, ComplianceEntity::class, ServiceLogEntity::class,
         NoteEntity::class, ModEntity::class, PartEntity::class, GloveboxEntity::class],
-    version = 4, exportSchema = false,
+    version = 5, exportSchema = false,
 )
 abstract class NoxDatabase : RoomDatabase() {
     abstract fun dao(): GarageDao
@@ -123,6 +125,10 @@ abstract class NoxDatabase : RoomDatabase() {
                 }, object : Migration(3, 4) {
                     override fun migrate(db: SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE fuel_logs ADD COLUMN receiptPath TEXT")
+                    }
+                }, object : Migration(4, 5) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE vehicles ADD COLUMN modelPath TEXT")
                     }
                 })
                 .build()

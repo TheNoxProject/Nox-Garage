@@ -1,5 +1,8 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.noxproject.noxgarage.ui.theme.Muted
 import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.components.FadedPhoto
@@ -38,6 +41,17 @@ import java.io.File
 @Composable
 fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () -> Unit, onBack: (() -> Unit)?) {
     val units = LocalUnits.current
+    var model3d by rememberSaveable { mutableStateOf(existing?.modelPath) }
+    var modelStatus by rememberSaveable { mutableStateOf("") }
+    val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            modelStatus = "Copying…"
+            vm.importModel(uri) { result ->
+                result.onSuccess { model3d = it; modelStatus = "Added. Tap Save vehicle." }
+                    .onFailure { modelStatus = it.message ?: "Couldn't read that file." }
+            }
+        }
+    }
     val tankUnit = existing?.powertrain?.fuels?.first()?.unit ?: "L"
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var model by rememberSaveable { mutableStateOf(existing?.model ?: "") }
@@ -75,6 +89,16 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
             OutlinedButton(onClick = pickPhoto) { Text(if (media == null) "Add photo or GIF" else "Change photo") }
             if (media != null) TextButton(onClick = { media = null }) { Text("Remove photo") }
 
+            Text("3D model (optional)")
+            Text("Add a .glb file of your vehicle to turn it around on its page. The app can't find one for you.", color = Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickModel.launch(arrayOf("*/*")) }) {
+                    Text(if (model3d == null) "Add 3D model" else "Change model")
+                }
+                if (model3d != null) TextButton(onClick = { model3d = null }) { Text("Remove") }
+            }
+            if (modelStatus.isNotEmpty()) Text(modelStatus, color = Muted)
+
             Button(
                 enabled = valid,
                 modifier = Modifier.fillMaxWidth(),
@@ -87,7 +111,7 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
                             capacity = capacity.toDoubleOrNull()?.let { units.toMetric(it, power.fuels.first().unit) } ?: 0.0,
                             accentColor = accent, mediaPath = media,
                             sortOrder = existing?.sortOrder ?: Int.MAX_VALUE,
-                            archived = existing?.archived ?: false,
+                            archived = existing?.archived ?: false, modelPath = model3d,
                             photoCredit = existing?.photoCredit?.takeIf { media == existing?.mediaPath },
                         )
                     )

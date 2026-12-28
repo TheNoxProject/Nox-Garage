@@ -1,5 +1,7 @@
 package com.noxproject.noxgarage.ui.screens.cockpit
 
+import com.noxproject.noxgarage.ui.components.ModelViewer
+import androidx.compose.foundation.layout.Column
 import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.background
@@ -71,6 +73,7 @@ fun CockpitScreen(
     var tab by rememberSaveable { mutableStateOf(0) }
     var logKind by rememberSaveable { mutableStateOf(0) }
     var quick by remember { mutableStateOf(false) }
+    var flat by rememberSaveable { mutableStateOf(false) }
     var addingNote by remember { mutableStateOf(false) }
     var renewing by remember { mutableStateOf<CareKind?>(null) }
     var addingService by remember { mutableStateOf(false) }
@@ -100,7 +103,9 @@ fun CockpitScreen(
                         .filter { it.isNotBlank() }.joinToString(" · "),
                     color = Muted,
                 )
-                Box(
+                val model = vehicle.modelPath
+                if (model != null && !flat) ModelViewer(model, Modifier.fillMaxWidth().height(260.dp))
+                else Box(
                     Modifier.fillMaxWidth().height(200.dp)
                         .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.25f), Color.Transparent))),
                     Alignment.Center,
@@ -110,6 +115,9 @@ fun CockpitScreen(
                     } else {
                         Silhouette(Color(vehicle.accentColor), twoWheeler)
                     }
+                }
+                if (model != null) TextButton(onClick = { flat = !flat }) {
+                    Text(if (flat) "Show 3D model" else "Show photo")
                 }
                 vehicle.photoCredit?.let { Text("Photo: $it", color = Muted, fontSize = 11.sp) }
                 Text(
@@ -204,9 +212,12 @@ fun CockpitScreen(
                     2 -> Notebook(vm, state, id, onAdd = { addingNote = true })
                     else -> Glovebox(vm, state, vehicle)
                 }
-                Spacer(Modifier.height(72.dp))
+                Spacer(Modifier.height(132.dp))
             }
-            BigButton("+ Quick log", Modifier.align(Alignment.BottomCenter).padding(16.dp)) { quick = true }
+            Column(Modifier.align(Alignment.BottomCenter).background(Color.Black).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                BigButton(if (vehicle.powertrain == Powertrain.ELECTRIC) "Add charge" else "Add fuel") { onFill(0) }
+                TextButton(onClick = { quick = true }, modifier = Modifier.fillMaxWidth()) { Text("Add something else") }
+            }
         }
 
         if (quick) QuickLog(

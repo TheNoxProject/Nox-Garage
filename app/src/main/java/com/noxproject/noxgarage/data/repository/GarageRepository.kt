@@ -41,6 +41,8 @@ class GarageRepository(private val context: Context) {
 
     /** Returns the row id, for new and existing vehicles alike. */
     suspend fun saveVehicle(vehicle: VehicleEntity): Long {
+        val oldModel = vehicles.first().find { it.id == vehicle.id }?.modelPath
+        if (oldModel != null && oldModel != vehicle.modelPath) File(oldModel).delete()
         val id = dao.save(vehicle)
         return if (vehicle.id != 0L) vehicle.id else id
     }
@@ -85,6 +87,7 @@ class GarageRepository(private val context: Context) {
         dao.deleteVehicle(vehicle.id)
         receipts.forEach { File(it).delete() }
         vehicle.mediaPath?.let { File(it).delete() }
+        vehicle.modelPath?.let { File(it).delete() }
     }
 
     suspend fun saveLog(log: FuelLogEntity) {
@@ -111,6 +114,30 @@ class GarageRepository(private val context: Context) {
             }
             file.absolutePath
         }.getOrNull()
+    }
+
+    /** Copies a .glb into app storage, after checking that it is one and not too big to show. */
+    suspend fun importModel(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        val file = File(context.filesDir, "media_${UUID.randomUUID()}.glb")
+        runCatching {
+            context.contentResolver.openInputStream(uri)!!.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        require(total <= 60L * 1024 * 1024) { "The file is over 60 MB." }
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            val magic = ByteArray(4)
+            file.inputStream().use { it.read(magic) }
+            require(magic.decodeToString() == "glTF") { "That is not a .glb file." }
+            file.absolutePath
+        }.onFailure { file.delete() }
     }
 
     /** At most one download a day, none in Offline Only mode. A failure keeps the old cache.

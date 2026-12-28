@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Nothing may be loaded from anywhere but the app itself. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src blob:">
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+model-viewer{width:100%;height:100%;--poster-color:transparent;--progress-bar-color:#888}
+#error{display:none;position:absolute;inset:0;color:#a5a5ad;font:16px sans-serif;text-align:center;padding-top:40%}
+</style>
+</head>
+<body>
+<model-viewer src="model.glb" alt="Your vehicle in 3D" camera-controls auto-rotate shadow-intensity="1" interaction-prompt="none" touch-action="none"></model-viewer>
+<div id="error">This model couldn't be shown. Try another .glb file.</div>
+<script type="module" src="model-viewer.min.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

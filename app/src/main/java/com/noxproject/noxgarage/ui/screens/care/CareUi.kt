@@ -412,7 +412,7 @@ fun QuickLog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Quick log") },
+        title = { Text("Add") },
         text = {
             Column {
                 listOf(
