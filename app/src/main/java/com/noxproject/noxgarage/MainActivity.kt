@@ -50,8 +50,11 @@ import com.noxproject.noxgarage.ui.theme.NoxTheme
 private const val GRACE = 60_000L
 
 class MainActivity : ComponentActivity() {
-    private var unlocked by mutableStateOf(false)
-    private var leftAt = 0L
+    // Per process, so turning the phone doesn't ask for the PIN again.
+    private companion object {
+        var unlocked by mutableStateOf(false)
+        var leftAt = 0L
+    }
 
     override fun onStart() {
         super.onStart()
