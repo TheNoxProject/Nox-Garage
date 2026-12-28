@@ -5,6 +5,14 @@ import android.net.Uri
 import android.webkit.MimeTypeMap
 import com.noxproject.noxgarage.data.db.FuelLogEntity
 import com.noxproject.noxgarage.data.db.NoxDatabase
+import com.noxproject.noxgarage.data.db.ComplianceEntity
+import com.noxproject.noxgarage.data.db.GloveboxEntity
+import com.noxproject.noxgarage.data.db.ModEntity
+import com.noxproject.noxgarage.data.db.NoteEntity
+import com.noxproject.noxgarage.data.db.PartEntity
+import com.noxproject.noxgarage.data.db.ServiceLogEntity
+import com.noxproject.noxgarage.data.network.FuelCity
+import com.noxproject.noxgarage.data.network.OpenFuel
 import com.noxproject.noxgarage.data.db.VehicleEntity
 import com.noxproject.noxgarage.data.network.FuelRate
 import com.noxproject.noxgarage.data.network.OpenMeteo
@@ -19,7 +27,8 @@ import java.io.File
 import java.util.UUID
 
 class GarageRepository(private val context: Context) {
-    private val dao = NoxDatabase.create(context).dao()
+    private val database = NoxDatabase.create(context)
+    private val dao = database.dao()
     val prefs = Prefs(context)
 
     val vehicles = dao.vehicles()
@@ -97,16 +106,44 @@ class GarageRepository(private val context: Context) {
         val settings = prefs.settings.first()
         val now = System.currentTimeMillis()
         if (settings.offlineOnly) return@withContext "Offline Only Mode is on."
-        if (!force && !FuelRate.shouldFetch(false, settings.priceFetchedAt, now)) return@withContext null
-        try {
-            val json = FuelRate.download()
-            require(FuelRate.parse(json).isNotEmpty()) { "No cities in the feed" }
-            prefs.cacheFeed(json, now)
-            null
-        } catch (e: CancellationException) {
-            throw e
+        val due = force || settings.districtFeed == null || FuelRate.shouldFetch(false, settings.priceFetchedAt, now)
+        if (!due) return@withContext null
+        var error: String? = null
+        fun fetch(url: String, parse: (String) -> List<FuelCity>): String? = try {
+            httpText(url).also { require(parse(it).isNotEmpty()) { "No cities in the list" } }
         } catch (e: Exception) {
-            "${e.javaClass.simpleName}: ${e.message.orEmpty().take(100)}"
+            error = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(100)}"
+            null
         }
+        val main = fetch(FuelRate.ENDPOINT, FuelRate::parse)
+        val district = fetch(OpenFuel.ENDPOINT) { OpenFuel.parse(it) }
+        if (main != null || district != null) prefs.cacheFeeds(main, district, now)
+        error
+    }
+
+    // Service, renewals and the rest of the vehicle's care.
+    private val care = database.care()
+    val compliance = care.compliance()
+    val services = care.services()
+    val notes = care.notes()
+    val mods = care.mods()
+    val parts = care.parts()
+    val gloveboxes = care.gloveboxes()
+
+    suspend fun save(item: ComplianceEntity) = care.save(item)
+    suspend fun save(item: NoteEntity) = care.save(item)
+    suspend fun save(item: ModEntity) = care.save(item)
+    suspend fun save(item: PartEntity) = care.save(item)
+    suspend fun save(item: GloveboxEntity) = care.save(item)
+    suspend fun deleteService(id: Long) = care.deleteService(id)
+    suspend fun deleteNote(id: Long) = care.deleteNote(id)
+    suspend fun deleteMod(id: Long) = care.deleteMod(id)
+
+    /** Writes the history entry, moves the next due point and clears the notes it covered. */
+    suspend fun renew(entry: ServiceLogEntity, next: ComplianceEntity, noteIds: List<Long>) {
+        care.save(entry)
+        care.save(next)
+        noteIds.forEach { care.deleteNote(it) }
+        if (entry.odometer > 0) dao.raiseOdometer(entry.vehicleId, entry.odometer)
     }
 }

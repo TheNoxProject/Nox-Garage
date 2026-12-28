@@ -21,6 +21,7 @@ data class Settings(
     val longitude: Double? = null,
     val forecast: String? = null,
     val forecastAt: Long = 0,
+    val districtFeed: String? = null,
 )
 
 class Prefs(private val context: Context) {
@@ -34,11 +35,12 @@ class Prefs(private val context: Context) {
     private val lon = doublePreferencesKey("longitude")
     private val forecast = stringPreferencesKey("forecast")
     private val forecastAt = longPreferencesKey("forecast_at")
+    private val districts = stringPreferencesKey("district_feed")
 
     val settings = context.store.data.map {
         Settings(
             it[offline] ?: false, it[city], it[feed], it[fetched] ?: 0,
-            it[place], it[lat], it[lon], it[forecast], it[forecastAt] ?: 0,
+            it[place], it[lat], it[lon], it[forecast], it[forecastAt] ?: 0, it[districts],
         )
     }
 
@@ -55,7 +57,12 @@ class Prefs(private val context: Context) {
 
     suspend fun setOfflineOnly(value: Boolean) { context.store.edit { it[offline] = value } }
     suspend fun setFuelCity(slug: String) { context.store.edit { it[city] = slug } }
-    suspend fun cacheFeed(json: String, at: Long) {
-        context.store.edit { it[feed] = json; it[fetched] = at }
+    /** A null feed failed to download, so its old copy is kept. */
+    suspend fun cacheFeeds(main: String?, district: String?, at: Long) {
+        context.store.edit {
+            if (main != null) it[feed] = main
+            if (district != null) it[districts] = district
+            it[fetched] = at
+        }
     }
 }

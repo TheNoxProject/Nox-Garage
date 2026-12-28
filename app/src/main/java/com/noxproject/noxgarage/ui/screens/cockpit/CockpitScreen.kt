@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.noxproject.noxgarage.data.db.CareKind
+import com.noxproject.noxgarage.data.db.ModEntity
+import com.noxproject.noxgarage.ui.screens.care.*
+import java.time.LocalDate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import com.noxproject.noxgarage.ui.components.rememberPhotoPicker
@@ -61,6 +66,16 @@ fun CockpitScreen(
     val vehicle = state.vehicle(id) ?: return
     val logs = state.logsFor(id)
     var editingOdometer by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var logKind by rememberSaveable { mutableStateOf(0) }
+    var quick by remember { mutableStateOf(false) }
+    var addingNote by remember { mutableStateOf(false) }
+    var renewing by remember { mutableStateOf<CareKind?>(null) }
+    var addingService by remember { mutableStateOf(false) }
+    var editingMod by remember { mutableStateOf<ModEntity?>(null) }
+    val today = LocalDate.now().toEpochDay()
+    val dues = state.dues(vehicle, today)
+    fun newMod() = ModEntity(vehicleId = id, name = "", day = today, odometer = vehicle.odometer, price = 0.0, warrantyDay = null)
     val pickPhoto = rememberPhotoPicker(vm) { vm.saveVehicle(vehicle.copy(mediaPath = it, photoCredit = null)) }
 
     NoxTheme(Color(vehicle.accentColor)) {
@@ -83,17 +98,6 @@ fun CockpitScreen(
                         .filter { it.isNotBlank() }.joinToString(" · "),
                     color = Muted,
                 )
-                val reading = state.reading
-                HudCard(border = accent, onClick = onWeather) {
-                    Text(
-                        when {
-                            reading != null -> "${reading.temperature?.fmt(0) ?: "—"}° · " +
-                                ConditionsEvaluator.evaluate(reading).headline(twoWheeler)
-                            state.settings.weatherCity == null -> "Set your city for weather"
-                            else -> "Weather · no recent reading"
-                        }
-                    )
-                }
                 Box(
                     Modifier.fillMaxWidth().height(200.dp)
                         .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.25f), Color.Transparent))),
@@ -116,64 +120,104 @@ fun CockpitScreen(
                     TextButton(onClick = onEdit) { Text("Add tank size to see range") }
                 }
 
-                if (vehicle.powertrain == Powertrain.PETROL_CNG) {
-                    val cost = MileageEngine.combinedCostPerKm(logs.map { it.toFill() })
-                    HudCard(border = accent) {
-                        Readout("Combined fuel cost", cost?.let { "₹${it.fmt(2)}/km" } ?: "—",
-                            hint = "Per-fuel mileage is hidden: the odometer can't be split between fuels")
-                    }
-                } else {
-                    val fuel = vehicle.powertrain.fuels.first()
-                    val unit = "km/${fuel.unit}"
-                    val stats = MileageEngine.compute(logs.map { it.toFill() })
-                    HudCard(border = accent) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Readout("Full-to-full", stats.fullToFull?.fmt() ?: "—", Modifier.weight(1f), unit)
-                            Readout("Rolling", stats.rolling?.fmt() ?: "—", Modifier.weight(1f),
-                                if (stats.rolling != null) "over ${stats.rollingDistance} km" else unit)
-                            Readout("MID claimed", stats.midLatest?.fmt() ?: "—", Modifier.weight(1f),
-                                stats.midOffset?.let {
-                                    "${if (it >= 0) "+" else ""}${it.fmt()} ${if (it >= 0) "optimistic" else "pessimistic"}"
-                                } ?: unit)
+                CareReadouts(dues)
+                Tabs(listOf("Overview", "Logs", "Notebook", "Glovebox"), tab) { tab = it }
+                when (tab) {
+                    0 -> {
+                        val reading = state.reading
+                        HudCard(border = accent, onClick = onWeather) {
+                            Text(
+                                when {
+                                    reading != null -> "${reading.temperature?.fmt(0) ?: "—"}° · " +
+                                        ConditionsEvaluator.evaluate(reading).headline(twoWheeler)
+                                    state.settings.weatherCity == null -> "Set your city for weather"
+                                    else -> "Weather · no recent reading"
+                                }
+                            )
                         }
-                    }
-                    HudCard {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Readout("Fuel cost", stats.costPerKm?.let { "₹${it.fmt(2)}" } ?: "—", Modifier.weight(1f), "per km")
-                            Readout("Est. range", stats.rangeAverage?.takeIf { vehicle.capacity > 0 }?.let { "${(it * vehicle.capacity).fmt(0)} km" } ?: "—",
-                                Modifier.weight(1f), when {
-                                    vehicle.capacity <= 0 -> "add tank size"
-                                    fuel == FuelKind.ELECTRIC -> "full charge"
-                                    else -> "full tank"
-                                })
+                        if (vehicle.powertrain == Powertrain.PETROL_CNG) {
+                            val cost = MileageEngine.combinedCostPerKm(logs.map { it.toFill() })
+                            HudCard(border = accent) {
+                                Readout("Combined fuel cost", cost?.let { "₹${it.fmt(2)}/km" } ?: "—",
+                                    hint = "Per-fuel mileage is hidden: the odometer can't be split between fuels")
+                            }
+                        } else {
+                            val fuel = vehicle.powertrain.fuels.first()
+                            val unit = "km/${fuel.unit}"
+                            val stats = MileageEngine.compute(logs.map { it.toFill() })
+                            HudCard(border = accent) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Readout("Full-to-full", stats.fullToFull?.fmt() ?: "—", Modifier.weight(1f), unit)
+                                    Readout("Rolling", stats.rolling?.fmt() ?: "—", Modifier.weight(1f),
+                                        if (stats.rolling != null) "over ${stats.rollingDistance} km" else unit)
+                                    Readout("MID claimed", stats.midLatest?.fmt() ?: "—", Modifier.weight(1f),
+                                        stats.midOffset?.let {
+                                            "${if (it >= 0) "+" else ""}${it.fmt()} ${if (it >= 0) "optimistic" else "pessimistic"}"
+                                        } ?: unit)
+                                }
+                            }
+                            HudCard {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Readout("Fuel cost", stats.costPerKm?.let { "₹${it.fmt(2)}" } ?: "—", Modifier.weight(1f), "per km")
+                                    Readout("Est. range", stats.rangeAverage?.takeIf { vehicle.capacity > 0 }?.let { "${(it * vehicle.capacity).fmt(0)} km" } ?: "—",
+                                        Modifier.weight(1f), when {
+                                            vehicle.capacity <= 0 -> "add tank size"
+                                            fuel == FuelKind.ELECTRIC -> "full charge"
+                                            else -> "full tank"
+                                        })
+                                }
+                            }
                         }
-                    }
-                }
 
-                Text("LOG", color = Muted, fontSize = 12.sp)
-                if (logs.isEmpty()) Text("No entries yet. Tap + to add your first.", color = Muted)
-                logs.forEach { log ->
-                    HudCard(onClick = { onFill(log.id) }) {
-                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                            Text("${log.odometer} km", fontWeight = FontWeight.Bold)
-                            Text("₹${log.amount.fmt(0)}", fontWeight = FontWeight.Bold)
-                        }
-                        Text(
-                            "${DateFormat.getDateInstance().format(Date(log.date))} · ${log.quantity.fmt(2)} ${log.fuel.unit}" +
-                                " · ${if (log.isFull) "Full" else "Partial"}" +
-                                if (log.missedPrevious) " · missed fill before" else "",
-                            color = Muted, fontSize = 13.sp,
-                        )
-                        if (log.note.isNotBlank()) Text(log.note, color = Muted, fontSize = 13.sp)
+                        ComplianceCards(vm, state, vehicle, today, onRenew = { renewing = it })
+                        PartsSection(vm, state, vehicle, today)
                     }
+                    1 -> {
+                        Tabs(listOf("Fuel", "Service", "Mods"), logKind) { logKind = it }
+                        when (logKind) {
+                            0 -> {
+                            if (logs.isEmpty()) Text("No entries yet. Tap + to add your first.", color = Muted)
+                            logs.forEach { log ->
+                                HudCard(onClick = { onFill(log.id) }) {
+                                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                                        Text("${log.odometer} km", fontWeight = FontWeight.Bold)
+                                        Text("₹${log.amount.fmt(0)}", fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(
+                                        "${DateFormat.getDateInstance().format(Date(log.date))} · ${log.quantity.fmt(2)} ${log.fuel.unit}" +
+                                            " · ${if (log.isFull) "Full" else "Partial"}" +
+                                            if (log.missedPrevious) " · missed fill before" else "",
+                                        color = Muted, fontSize = 13.sp,
+                                    )
+                                    if (log.note.isNotBlank()) Text(log.note, color = Muted, fontSize = 13.sp)
+                                }
+                            }
+                            }
+                            1 -> ServiceHistory(vm, state, id)
+                            else -> ModList(vm, state, id, today, onEdit = { editingMod = it }, onAdd = { editingMod = newMod() })
+                        }
+                    }
+                    2 -> Notebook(vm, state, id, onAdd = { addingNote = true })
+                    else -> Glovebox(vm, state, vehicle)
                 }
                 Spacer(Modifier.height(72.dp))
             }
-            BigButton(
-                if (vehicle.powertrain == Powertrain.ELECTRIC) "Log charge" else "Log fuel",
-                Modifier.align(Alignment.BottomCenter).padding(16.dp),
-            ) { onFill(0) }
+            BigButton("+ Quick log", Modifier.align(Alignment.BottomCenter).padding(16.dp)) { quick = true }
         }
+
+        if (quick) QuickLog(
+            electric = vehicle.powertrain == Powertrain.ELECTRIC,
+            onDismiss = { quick = false },
+            onFuel = { quick = false; onFill(0) },
+            onService = { quick = false; addingService = true },
+            onOdometer = { quick = false; editingOdometer = true },
+            onNote = { quick = false; addingNote = true },
+            onMod = { quick = false; editingMod = newMod() },
+        )
+        renewing?.let { RenewDialog(vm, state, vehicle, it, today) { renewing = null } }
+        if (addingService) RenewDialog(vm, state, vehicle, CareKind.SERVICE, today) { addingService = false }
+        if (addingNote) NoteDialog(vm, state, id) { addingNote = false }
+        editingMod?.let { ModDialog(vm, it) { editingMod = null } }
 
         if (editingOdometer) {
             var text by remember { mutableStateOf(if (vehicle.odometer > 0) vehicle.odometer.toString() else "") }

@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.unit.dp
 import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.theme.Warn
+import com.noxproject.noxgarage.data.network.OpenFuel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,7 +135,7 @@ fun PricesScreen(vm: GarageViewModel, state: GarageState, onBack: () -> Unit) {
         )
         OutlinedButton(enabled = !settings.offlineOnly, onClick = { refresh() }) { Text("Refresh now") }
         if (status.isNotEmpty()) Text(status, color = Muted)
-        Text("Data from fuelrate.in", color = Muted, fontSize = 12.sp)
+        Text("Data from fuelrate.in and OpenFuel", color = Muted, fontSize = 12.sp)
     }
 
     if (picking) AlertDialog(
@@ -142,9 +143,12 @@ fun PricesScreen(vm: GarageViewModel, state: GarageState, onBack: () -> Unit) {
         title = { Text("Fuel city") },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                Field(query, { query = it }, "Search city or state")
+                Field(query, { query = it }, "City or district")
                 if (state.cities.isEmpty()) Text("No city list yet. Close this and tap Refresh now.", color = Muted)
-                state.cities.filter { it.name.contains(query, true) || it.state.contains(query, true) }.forEach {
+                val matches = state.cities.filter { it.name.contains(query, true) || it.state.contains(query, true) }
+                    .sortedByDescending { it.name.startsWith(query, true) }
+                if (matches.size > 40) Text("${matches.size} places. Type your district's name.", color = Muted)
+                matches.take(40).forEach {
                     TextButton(onClick = { vm.setFuelCity(it.slug); query = ""; picking = false }) {
                         Text("${it.name}, ${it.state}")
                     }
@@ -164,6 +168,10 @@ fun AboutScreen(onBack: () -> Unit) {
         HudCard(onClick = { uri.openUri(FuelRate.SITE) }) {
             Text("Fuel prices", fontWeight = FontWeight.Bold)
             Text("Data from fuelrate.in", color = Muted)
+        }
+        HudCard(onClick = { uri.openUri(OpenFuel.SITE) }) {
+            Text("District fuel prices", fontWeight = FontWeight.Bold)
+            Text("OpenFuel by SHN2004, MIT licence")
         }
         HudCard {
             Text("Typeface", fontWeight = FontWeight.Bold)

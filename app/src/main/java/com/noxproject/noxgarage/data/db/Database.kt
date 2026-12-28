@@ -99,9 +99,14 @@ interface GarageDao {
     suspend fun deleteLog(id: Long)
 }
 
-@Database(entities = [VehicleEntity::class, FuelLogEntity::class], version = 2, exportSchema = false)
+@Database(
+    entities = [VehicleEntity::class, FuelLogEntity::class, ComplianceEntity::class, ServiceLogEntity::class,
+        NoteEntity::class, ModEntity::class, PartEntity::class, GloveboxEntity::class],
+    version = 3, exportSchema = false,
+)
 abstract class NoxDatabase : RoomDatabase() {
     abstract fun dao(): GarageDao
+    abstract fun care(): CareDao
 
     companion object {
         fun create(context: Context): NoxDatabase =
@@ -109,6 +114,10 @@ abstract class NoxDatabase : RoomDatabase() {
                 .addMigrations(object : Migration(1, 2) {
                     override fun migrate(db: SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE vehicles ADD COLUMN photoCredit TEXT")
+                    }
+                }, object : Migration(2, 3) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        Schema.v3.forEach { db.execSQL(it) }
                     }
                 })
                 .build()

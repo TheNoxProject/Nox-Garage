@@ -30,6 +30,10 @@ import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.theme.Muted
 import com.noxproject.noxgarage.ui.theme.readable
 import java.util.Calendar
+import java.time.LocalDate
+import com.noxproject.noxgarage.domain.care.CareEngine
+import com.noxproject.noxgarage.domain.care.Urgency
+import com.noxproject.noxgarage.ui.screens.care.color
 
 @Composable
 fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit, onPrices: () -> Unit) {
@@ -38,12 +42,25 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
     val activeIds = state.active.map { it.id }.toSet()
-    val spend = state.logs.filter { it.vehicleId in activeIds && it.date >= monthStart }.sumOf { it.amount }
+    val today = LocalDate.now()
+    val firstDay = today.withDayOfMonth(1).toEpochDay()
+    val spend = state.logs.filter { it.vehicleId in activeIds && it.date >= monthStart }.sumOf { it.amount } +
+        state.care.services.filter { it.vehicleId in activeIds && it.day >= firstDay }.sumOf { it.cost } +
+        state.care.mods.filter { it.vehicleId in activeIds && it.day >= firstDay }.sumOf { it.price }
+    val dues = state.active.associate { it.id to state.dues(it, today.toEpochDay()) }
+    val nearest = state.active.flatMap { v -> dues.getValue(v.id).map { v to it } }
+        .minByOrNull { (_, item) -> item.second.daysLeft ?: Long.MAX_VALUE }
 
     Screen("Nox Garage", null) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Readout("This month's fuel", "₹${spend.fmt(0)}")
+            Readout("This month's spend", "₹${spend.fmt(0)}")
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
+        }
+        if (nearest != null) {
+            val (vehicle, item) = nearest
+            HudCard(border = item.second.urgency.color, onClick = { onOpen(vehicle.id) }) {
+                Text("${item.first.label} · ${vehicle.name}: ${item.second.text()}")
+            }
         }
         val headline = state.reading?.let { ConditionsEvaluator.evaluate(it).headline(false) }
         if (headline != null || state.settings.weatherCity == null) {
@@ -72,6 +89,12 @@ fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Uni
                         Silhouette(Color(vehicle.accentColor), vehicle.vehicleType == VehicleType.TWO_WHEELER, Modifier.width(96.dp))
                     }
                     Column {
+                        CareEngine.worst(dues.getValue(vehicle.id).map { it.second })?.let { urgency ->
+                            Text(
+                                when (urgency) { Urgency.OK -> "● All good"; Urgency.SOON -> "● Due soon"; else -> "● Overdue" },
+                                color = urgency.color, fontSize = 12.sp,
+                            )
+                        }
                         Text(vehicle.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         if (vehicle.model.isNotBlank()) Text(vehicle.model, color = Muted)
                         Text(if (vehicle.odometer > 0) "${vehicle.odometer} km" else "No reading yet", color = accent, fontWeight = FontWeight.Bold)
