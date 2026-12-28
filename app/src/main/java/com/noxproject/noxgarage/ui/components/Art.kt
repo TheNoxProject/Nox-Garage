@@ -67,24 +67,6 @@ fun Silhouette(paint: Color, twoWheeler: Boolean, modifier: Modifier = Modifier)
     }
 }
 
-/** The speedometer on the welcome screen. */
-@Composable
-fun Dial(accent: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxWidth().aspectRatio(334f / 208f)) {
-        val factor = size.width / 334f
-        scale(factor, factor, pivot = Offset.Zero) {
-            val topLeft = Offset(27f, 14f)
-            val box = Size(280f, 280f)
-            drawArc(Color(0xFF1C1C22), 158f, 224f, false, topLeft, box, style = Stroke(18f))
-            drawArc(accent, 158f, 224f, false, topLeft, box,
-                style = Stroke(18f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 11f))))
-            drawLine(Color.White, Offset(167f, 154f), Offset(252f, 80f), 4f, StrokeCap.Round)
-            drawCircle(Color.Black, 12f, Offset(167f, 154f))
-            drawCircle(accent, 12f, Offset(167f, 154f), style = Stroke(4f))
-        }
-    }
-}
-
 @Composable
 fun BigButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Button(

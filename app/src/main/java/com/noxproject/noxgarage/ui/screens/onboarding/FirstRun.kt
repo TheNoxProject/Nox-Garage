@@ -1,5 +1,11 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
+import com.noxproject.noxgarage.R
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.Image
 import com.noxproject.noxgarage.ui.components.FadedPhoto
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +40,6 @@ import com.noxproject.noxgarage.data.db.VehicleEntity
 import com.noxproject.noxgarage.data.db.VehicleType
 import com.noxproject.noxgarage.ui.GarageViewModel
 import com.noxproject.noxgarage.ui.components.BigButton
-import com.noxproject.noxgarage.ui.components.Dial
 import com.noxproject.noxgarage.ui.components.Field
 import com.noxproject.noxgarage.ui.components.Screen
 import com.noxproject.noxgarage.ui.components.Silhouette
@@ -46,17 +51,26 @@ import com.noxproject.noxgarage.ui.theme.Soft
 @Composable
 fun WelcomeScreen(onStart: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    Screen(null, null) {
-        Text("NOX GARAGE", color = Muted, fontSize = 14.sp, letterSpacing = 6.sp)
-        Dial(accent)
-        Column {
-            Text("YOUR RIDE,", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
-            Text("READ LIKE A COCKPIT.", color = accent, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        Column {
-            Feature("MILEAGE", "Full tank or partial, both tracked")
-            Feature("WEATHER", "Mist, fog, rain and heat before you leave")
-            Feature("PRIVATE", "Your records stay on this phone")
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+        // Scrolls only on very small screens or large text; the button never moves off the page.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+            Text("NOX GARAGE", color = Muted, fontSize = 14.sp, letterSpacing = 6.sp)
+            Image(
+                painterResource(R.drawable.ic_launcher_art), null, Modifier.fillMaxWidth().height(110.dp),
+                contentScale = ContentScale.Crop,
+            )
+            Column {
+                Text("YOUR RIDE,", fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text("READ LIKE A COCKPIT.", color = accent, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Column {
+                Feature("MILEAGE", "Full and partial fills, cost per km")
+                Feature("FUEL PRICE", "Daily rates for your city or district")
+                Feature("WEATHER", "Rain, fog, mist and heat before you leave")
+                Feature("RENEWALS", "Service, PUC and insurance, with alarms")
+                Feature("GLOVEBOX", "Vehicle numbers, mods and mechanic notes")
+                Feature("PRIVATE", "Records stay on this phone, with app lock")
+            }
         }
         BigButton("Open the garage", onClick = onStart)
     }
@@ -65,9 +79,9 @@ fun WelcomeScreen(onStart: () -> Unit) {
 @Composable
 private fun Feature(title: String, text: String) {
     HorizontalDivider()
-    Row(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(12.dp)) {
-        Text(title, Modifier.width(100.dp), fontWeight = FontWeight.Bold)
-        Text(text, Modifier.weight(1f), color = Soft, fontSize = 14.sp)
+    Row(Modifier.padding(vertical = 7.dp), Arrangement.spacedBy(10.dp)) {
+        Text(title, Modifier.width(96.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(text, Modifier.weight(1f), color = Soft, fontSize = 13.sp)
     }
 }
 

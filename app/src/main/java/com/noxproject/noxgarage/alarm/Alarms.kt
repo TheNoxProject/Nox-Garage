@@ -78,7 +78,7 @@ object Alarms {
             context, code, Intent(context, StopReceiver::class.java).putExtra("code", code), PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title).setContentText(text)
             .setCategory(Notification.CATEGORY_ALARM)
             .setContentIntent(open)

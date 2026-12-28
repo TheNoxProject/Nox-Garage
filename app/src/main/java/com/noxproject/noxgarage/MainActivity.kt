@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import com.noxproject.noxgarage.security.LockScreen
+import com.noxproject.noxgarage.ui.screens.Splash
 import com.noxproject.noxgarage.ui.screens.settings.AlarmsScreen
 import com.noxproject.noxgarage.ui.screens.settings.BackupScreen
 import com.noxproject.noxgarage.ui.screens.settings.LockSettingsScreen
@@ -99,7 +100,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             NoxTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    Box(Modifier.safeDrawingPadding()) { Gate() }
+                    // Once per launch; turning the phone does not replay it.
+                    var intro by rememberSaveable { mutableStateOf(true) }
+                    if (intro) Splash { intro = false }
+                    else Box(Modifier.safeDrawingPadding()) { Gate() }
                 }
             }
         }
