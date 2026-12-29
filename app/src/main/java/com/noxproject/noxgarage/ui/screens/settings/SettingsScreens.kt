@@ -197,6 +197,16 @@ fun AboutScreen(onBack: () -> Unit) {
             Text("model-viewer by Google, Apache 2.0 licence")
         }
         HudCard {
+            Text(tr("Background removal", "फ़ोटो का background हटाना"), fontWeight = FontWeight.Bold)
+            Text(
+                tr(
+                    "Google ML Kit. Your photo stays on this phone; Google's tool may send its own usage data.",
+                    "Google ML Kit. आपकी फ़ोटो इसी फ़ोन में रहती है; Google का टूल अपने इस्तेमाल की जानकारी भेज सकता है।",
+                ),
+                color = Muted,
+            )
+        }
+        HudCard {
             Text(tr("Typeface (letter design)", "अक्षरों का डिज़ाइन (font)"), fontWeight = FontWeight.Bold)
             Text("Saira, SIL Open Font License 1.1", color = Muted)
         }
