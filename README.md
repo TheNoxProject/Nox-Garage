@@ -6,9 +6,10 @@ Offline-first vehicle garage for Android (Kotlin, Compose, Room).
 Actions tab → latest **Build APK** run → download **NoxGarage-apk**, unzip, install.
 
 ## Signing (do this before entering real data)
-Add these under Settings → Secrets and variables → Actions:
-`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-Without them the build is debug-signed with a throwaway key, so a new APK cannot update the old one.
+The first run without secrets makes a signing key and uploads it as `NoxGarage-keystore` (kept 7 days).
+Add its two files under Settings → Secrets and variables → Actions as `KEYSTORE_B64` and `KS_PASS`,
+then delete the artifact. Every later build is signed with that key, so it installs over the old app.
+The key alias is fixed (`android`).
 
 ## Phases
 1. Garage, fuel and charging log, mileage engine, FuelRate and OpenFuel prices, weather

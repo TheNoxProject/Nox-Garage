@@ -49,6 +49,7 @@ import com.noxproject.noxgarage.data.db.VehicleType
 import com.noxproject.noxgarage.domain.fuel.MileageEngine
 import com.noxproject.noxgarage.domain.weather.ConditionsEvaluator
 import com.noxproject.noxgarage.ui.components.BigButton
+import com.noxproject.noxgarage.ui.components.BackgroundButton
 import com.noxproject.noxgarage.ui.components.Silhouette
 import com.noxproject.noxgarage.ui.GarageState
 import com.noxproject.noxgarage.ui.GarageViewModel
@@ -117,6 +118,9 @@ fun CockpitScreen(
                     } else {
                         Silhouette(Color(vehicle.accentColor), twoWheeler)
                     }
+                }
+                if (model == null || flat) vehicle.mediaPath?.let { photo ->
+                    BackgroundButton(vm, photo) { vm.saveVehicle(vehicle.copy(mediaPath = it, photoCredit = null)) }
                 }
                 if (model != null) TextButton(onClick = { flat = !flat }) {
                     Text(if (flat) tr("Show 3D model", "3D मॉडल देखें") else tr("Show photo", "फ़ोटो देखें"))

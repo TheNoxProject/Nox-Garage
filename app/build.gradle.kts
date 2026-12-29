@@ -16,15 +16,15 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "0.8.0"
+        versionName = "0.9.0"
     }
 
     signingConfigs {
         if (!keystorePath.isNullOrBlank()) create("release") {
             storeFile = file(keystorePath)
             storePassword = System.getenv("KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("KEY_ALIAS")
-            keyPassword = System.getenv("KEY_PASSWORD")
+            keyAlias = "android"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
         }
     }
 
@@ -62,6 +62,7 @@ dependencies {
     implementation(libs.datastore)
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
+    implementation(libs.mlkit.subject)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }

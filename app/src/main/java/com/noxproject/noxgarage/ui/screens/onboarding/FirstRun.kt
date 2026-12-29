@@ -43,6 +43,9 @@ import com.noxproject.noxgarage.data.db.VehicleType
 import com.noxproject.noxgarage.ui.GarageViewModel
 import com.noxproject.noxgarage.ui.components.BigButton
 import com.noxproject.noxgarage.ui.components.Field
+import com.noxproject.noxgarage.ui.components.ModelPicker
+import com.noxproject.noxgarage.ui.components.BackgroundButton
+import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.ui.components.Screen
 import com.noxproject.noxgarage.ui.components.Silhouette
 import com.noxproject.noxgarage.ui.theme.Muted
@@ -88,7 +91,7 @@ private fun Feature(title: String, text: String) {
     }
 }
 
-/** One screen: name and colour. Type and fuel are preselected; the photo is optional. */
+/** Only the name is needed. Type and fuel are preselected; everything else can wait. */
 @Composable
 fun NameScreen(vm: GarageViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -96,7 +99,12 @@ fun NameScreen(vm: GarageViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Un
     var type by rememberSaveable { mutableStateOf(VehicleType.FOUR_WHEELER) }
     var power by rememberSaveable { mutableStateOf(Powertrain.PETROL) }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    var model by rememberSaveable { mutableStateOf("") }
+    var odometer by rememberSaveable { mutableStateOf("") }
+    var capacity by rememberSaveable { mutableStateOf("") }
+    var model3d by rememberSaveable { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    val units = LocalUnits.current
     val pickPhoto = rememberPhotoPicker(vm) { photo = it }
 
     NoxTheme(Color(paint)) {
@@ -116,14 +124,29 @@ fun NameScreen(vm: GarageViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Un
                 Silhouette(Color(paint), type == VehicleType.TWO_WHEELER)
             }
             OutlinedButton(onClick = pickPhoto) { Text(if (file == null) tr("Add your own photo (optional)", "अपनी फ़ोटो लगाएँ (ज़रूरी नहीं)") else tr("Change photo", "फ़ोटो बदलें")) }
+            photo?.let { BackgroundButton(vm, it) { path -> photo = path } }
             Text(tr("Paint colour", "गाड़ी का रंग"), color = Muted)
             PaintPicker(paint, photo) { paint = it }
+
+            Text(tr("More about it (all optional)", "और जानकारी (ज़रूरी नहीं)"), fontWeight = FontWeight.Bold)
+            Field(model, { model = it }, tr("Model / year", "मॉडल / साल"))
+            Field(odometer, { odometer = it.filter(Char::isDigit) }, tr("Odometer (km meter) reading now (${units.distance})", "ओडोमीटर (km मीटर) की अभी की रीडिंग (${units.distance})"), number = true)
+            val tankUnit = power.fuels.first().unit
+            Field(capacity, { capacity = it }, when (power) {
+                Powertrain.ELECTRIC -> tr("Battery size (kWh, electricity units)", "बैटरी कितनी बड़ी है (kWh, बिजली की यूनिट)")
+                Powertrain.CNG -> tr("CNG (gas) tank (kg)", "CNG (गैस) टंकी (kg)")
+                Powertrain.PETROL_CNG -> tr("Petrol tank (${units.volume("L")})", "पेट्रोल टंकी (${units.volume("L")})")
+                else -> tr("Tank size (${units.volume("L")})", "टंकी कितनी बड़ी है (${units.volume("L")})")
+            }, number = true)
+            ModelPicker(vm, model3d) { model3d = it }
+
             BigButton(tr("Add my vehicle", "गाड़ी जोड़ें"), enabled = name.isNotBlank() && !saving) {
                 saving = true
                 vm.addVehicle(
                     VehicleEntity(
-                        name = name.trim(), vehicleType = type, model = "", odometer = 0, powertrain = power,
-                        capacity = 0.0, accentColor = paint, mediaPath = photo, sortOrder = Int.MAX_VALUE,
+                        name = name.trim(), vehicleType = type, model = model.trim(), odometer = units.km(odometer) ?: 0,
+                        powertrain = power, capacity = capacity.toDoubleOrNull()?.let { units.toMetric(it, tankUnit) } ?: 0.0,
+                        accentColor = paint, mediaPath = photo, modelPath = model3d, sortOrder = Int.MAX_VALUE,
                     ),
                     onSaved,
                 )

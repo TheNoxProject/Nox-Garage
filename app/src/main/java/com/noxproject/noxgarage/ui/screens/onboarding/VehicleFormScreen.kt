@@ -1,8 +1,6 @@
 package com.noxproject.noxgarage.ui.screens.onboarding
 
 import com.noxproject.noxgarage.i18n.tr
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import com.noxproject.noxgarage.ui.theme.Muted
 import com.noxproject.noxgarage.ui.components.LocalUnits
 import com.noxproject.noxgarage.ui.components.fmt
@@ -33,6 +31,8 @@ import com.noxproject.noxgarage.data.db.VehicleType
 import com.noxproject.noxgarage.ui.GarageViewModel
 import com.noxproject.noxgarage.ui.components.Field
 import com.noxproject.noxgarage.ui.components.PaintPicker
+import com.noxproject.noxgarage.ui.components.ModelPicker
+import com.noxproject.noxgarage.ui.components.BackgroundButton
 import com.noxproject.noxgarage.ui.components.Screen
 import com.noxproject.noxgarage.ui.components.rememberPhotoPicker
 import com.noxproject.noxgarage.ui.theme.NoxTheme
@@ -43,16 +43,6 @@ import java.io.File
 fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () -> Unit, onBack: (() -> Unit)?) {
     val units = LocalUnits.current
     var model3d by rememberSaveable { mutableStateOf(existing?.modelPath) }
-    var modelStatus by rememberSaveable { mutableStateOf("") }
-    val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            modelStatus = tr("Copying…", "कॉपी हो रहा है…")
-            vm.importModel(uri) { result ->
-                result.onSuccess { model3d = it; modelStatus = tr("Added. Tap Save vehicle.", "जुड़ गया। “गाड़ी सेव करें” दबाएँ।") }
-                    .onFailure { modelStatus = it.message ?: tr("Couldn't read that file.", "यह फ़ाइल पढ़ी नहीं जा सकी।") }
-            }
-        }
-    }
     val tankUnit = existing?.powertrain?.fuels?.first()?.unit ?: "L"
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var model by rememberSaveable { mutableStateOf(existing?.model ?: "") }
@@ -88,17 +78,10 @@ fun VehicleFormScreen(vm: GarageViewModel, existing: VehicleEntity?, onDone: () 
                 FadedPhoto(it, tr("Vehicle photo", "गाड़ी की फ़ोटो"), Modifier.fillMaxWidth().height(220.dp))
             }
             OutlinedButton(onClick = pickPhoto) { Text(if (media == null) tr("Add photo or GIF (moving picture)", "फ़ोटो या GIF (चलती तस्वीर) लगाएँ") else tr("Change photo", "फ़ोटो बदलें")) }
+            media?.let { BackgroundButton(vm, it) { path -> media = path } }
             if (media != null) TextButton(onClick = { media = null }) { Text(tr("Remove photo", "फ़ोटो हटाएँ")) }
 
-            Text(tr("3D model (a picture you can turn, optional)", "3D मॉडल (घूमने वाली तस्वीर, ज़रूरी नहीं)"))
-            Text(tr("Add a .glb file of your vehicle to turn it around on its page. The app can't find one for you.", "गाड़ी की .glb (3D मॉडल) फ़ाइल जोड़ें, फिर उसे घुमाकर देख सकते हैं। ऐप खुद यह फ़ाइल नहीं ढूँढ सकता।"), color = Muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickModel.launch(arrayOf("*/*")) }) {
-                    Text(if (model3d == null) tr("Add 3D model", "3D मॉडल जोड़ें") else tr("Change model", "मॉडल बदलें"))
-                }
-                if (model3d != null) TextButton(onClick = { model3d = null }) { Text(tr("Remove", "हटाएँ")) }
-            }
-            if (modelStatus.isNotEmpty()) Text(modelStatus, color = Muted)
+            ModelPicker(vm, model3d) { model3d = it }
 
             Button(
                 enabled = valid,

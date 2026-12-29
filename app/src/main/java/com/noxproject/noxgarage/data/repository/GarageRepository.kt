@@ -1,6 +1,7 @@
 package com.noxproject.noxgarage.data.repository
 
 import com.noxproject.noxgarage.i18n.tr
+import com.noxproject.noxgarage.data.media.Cutout
 import android.content.Context
 import com.noxproject.noxgarage.alarm.AlarmPlan
 import com.noxproject.noxgarage.alarm.Ring
@@ -102,6 +103,16 @@ class GarageRepository(private val context: Context) {
         val receipt = fuelLogs.first().find { it.id == id }?.receiptPath
         dao.deleteLog(id)
         receipt?.let { File(it).delete() }
+    }
+
+    suspend fun removeBackground(path: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            Result.success(Cutout.remove(context, path, prefs.settings.first().offlineOnly))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     /** Copies a picked image into app storage so it survives without the original. */

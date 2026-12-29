@@ -164,6 +164,9 @@ class GarageViewModel(app: Application) : AndroidViewModel(app) {
     fun importModel(uri: Uri, onDone: (Result<String>) -> Unit) =
         viewModelScope.launch { onDone(repo.importModel(uri)) }
 
+    fun removeBackground(path: String, onDone: (Result<String>) -> Unit) =
+        viewModelScope.launch { onDone(repo.removeBackground(path)) }
+
     fun importMedia(uri: Uri, onDone: (String?) -> Unit) =
         viewModelScope.launch { onDone(repo.importMedia(uri)) }
 }
