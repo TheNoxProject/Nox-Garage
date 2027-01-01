@@ -182,7 +182,8 @@ fun PricesScreen(vm: GarageViewModel, state: GarageState, onBack: () -> Unit) {
 fun AboutScreen(onBack: () -> Unit) {
     val uri = LocalUriHandler.current
     Screen(tr("About", "ऐप के बारे में"), onBack) {
-        Text("Nox Garage ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontWeight = FontWeight.Bold)
+        Text("Nox Garage ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
+        Text(tr("Stable release · build ${BuildConfig.VERSION_CODE}", "स्टेबल (पक्का) वर्शन · build ${BuildConfig.VERSION_CODE}"), color = Muted, fontSize = 13.sp)
         Text(tr("Works without internet. Your vehicle data stays on this phone.", "बिना इंटरनेट भी चलता है। आपकी गाड़ी की जानकारी इसी फ़ोन में रहती है।"), color = Muted)
         HudCard(onClick = { uri.openUri(FuelRate.SITE) }) {
             Text(tr("Fuel prices", "तेल का भाव"), fontWeight = FontWeight.Bold)

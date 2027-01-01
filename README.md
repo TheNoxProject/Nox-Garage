@@ -1,23 +1,57 @@
 # Nox Garage
 
-Offline-first vehicle garage for Android (Kotlin, Compose, Room).
+**Version 1.0.0 · Stable release**
 
-## Get the APK
-Actions tab → latest **Build APK** run → download **NoxGarage-apk**, unzip, install.
+A garage book for your car, bike or scooter, on your Android phone. It remembers what you filled, what you
+spent and what is due next. Available in English and हिंदी.
 
-## Signing (do this before entering real data)
-The first run without secrets makes a signing key and uploads it as `NoxGarage-keystore` (kept 7 days).
-Add its two files under Settings → Secrets and variables → Actions as `KEYSTORE_B64` and `KS_PASS`,
-then delete the artifact. Every later build is signed with that key, so it installs over the old app.
-The key alias is fixed (`android`).
+## What it does
 
-## Phases
-1. Garage, fuel and charging log, mileage engine, FuelRate and OpenFuel prices, weather
-2. Service, PUC, insurance, notebook, mods, glovebox
-3. Alarms (opt-in per reminder), calendar, app lock, backup and restore
-4. PDF dossier, units, polish
-5. 3D viewer (current)
+**Fuel and charging**
+- Log petrol, diesel, CNG or electric charging in a few taps
+- Mileage, cost per kilometre and estimated range from your own entries
+- Daily fuel prices for your city or district
 
-## Credits
-Fuel prices: [fuelrate.in](https://fuelrate.in) and [OpenFuel](https://github.com/SHN2004/OpenFuel) (MIT). Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
-Font: Saira (OFL, see `licenses/`).
+**Spending**
+- This month's total on the home page
+- Each vehicle's spending side by side, by month, with the date and what it was for
+
+**Care and reminders**
+- Service, PUC (pollution certificate) and insurance dates, with optional alarms
+- Tyre and battery life estimates
+- Notes to tell the mechanic, and a record of changes and parts
+
+**Your vehicle**
+- Photo with one-tap background removal, your own paint colour, and an optional 3D model (`.glb` file)
+- Registration, chassis and engine numbers, tyre pressure and engine oil, kept in one place
+- A PDF report to show a buyer
+
+**Weather**
+- Rain, fog, mist and heat, with advice for two-wheelers and cars
+
+## Privacy
+- Your records stay on your phone. There is no account.
+- App lock with PIN, fingerprint or face
+- Backup and restore as a single file. The backup is not encrypted, so keep it somewhere private.
+- The internet is used for fuel prices, weather and city search. Offline Only Mode turns these off.
+- Weather is requested using the location of the city you choose.
+- Background removal runs on your phone. It is Google ML Kit, which downloads through Google Play services
+  the first time and may send Google its own usage data.
+
+## Requirements
+Android 8.0 or newer. Background removal also needs Google Play services.
+
+## Credits and data sources
+
+| Used for | Source | Terms |
+|---|---|---|
+| Fuel prices | [fuelrate.in](https://fuelrate.in) | Free public data |
+| District fuel prices | [OpenFuel](https://github.com/SHN2004/OpenFuel) by SHN2004 | MIT licence |
+| Weather and city search | [Open-Meteo](https://open-meteo.com/) | CC BY 4.0 |
+| 3D viewer | [model-viewer](https://modelviewer.dev/) by Google | Apache 2.0 |
+| Background removal | [Google ML Kit](https://developers.google.com/ml-kit) | Google's ML Kit terms |
+| Typeface | Saira | SIL Open Font License 1.1 |
+
+Fuel prices and weather are for guidance only. Check the price at the pump.
+
+Developed by **Priyam Rai** · The Nox Project

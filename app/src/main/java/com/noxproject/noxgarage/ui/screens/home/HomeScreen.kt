@@ -33,32 +33,41 @@ import com.noxproject.noxgarage.ui.components.Screen
 import com.noxproject.noxgarage.ui.components.fmt
 import com.noxproject.noxgarage.ui.theme.Muted
 import com.noxproject.noxgarage.ui.theme.readable
-import java.util.Calendar
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.clickable
+import com.noxproject.noxgarage.domain.spend.Spend
+import com.noxproject.noxgarage.i18n.Lang
+import com.noxproject.noxgarage.ui.expenses
 import java.time.LocalDate
 import com.noxproject.noxgarage.domain.care.CareEngine
 import com.noxproject.noxgarage.domain.care.Urgency
 import com.noxproject.noxgarage.ui.screens.care.color
 
 @Composable
-fun HomeScreen(state: GarageState, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit, onPrices: () -> Unit, onFill: (Long) -> Unit) {
-    val monthStart = Calendar.getInstance().apply {
-        set(Calendar.DAY_OF_MONTH, 1)
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    val activeIds = state.active.map { it.id }.toSet()
+fun HomeScreen(state: GarageState, onSpend: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit, onWeather: () -> Unit, onPrices: () -> Unit, onFill: (Long) -> Unit) {
     val units = LocalUnits.current
     val today = LocalDate.now()
-    val firstDay = today.withDayOfMonth(1).toEpochDay()
-    val spend = state.logs.filter { it.vehicleId in activeIds && it.date >= monthStart }.sumOf { it.amount } +
-        state.care.services.filter { it.vehicleId in activeIds && it.day >= firstDay }.sumOf { it.cost } +
-        state.care.mods.filter { it.vehicleId in activeIds && it.day >= firstDay }.sumOf { it.price }
+    val month = YearMonth.now()
+    val expenses = state.expenses()
+    val spend = Spend.total(Spend.filter(expenses, month))
+    val lastMonth = Spend.total(Spend.filter(expenses, month.minusMonths(1)))
     val dues = state.active.associate { it.id to state.dues(it, today.toEpochDay()) }
     val nearest = state.active.flatMap { v -> dues.getValue(v.id).map { v to it } }
         .minByOrNull { (_, item) -> item.second.daysLeft ?: Long.MAX_VALUE }
 
     Screen("Nox Garage", null) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Readout(tr("This month's spend", "इस महीने का खर्च"), units.money(spend))
+            val name = DateTimeFormatter.ofPattern("MMMM", Lang.locale)
+            Readout(
+                tr("Spent in ${name.format(month)}", "${name.format(month)} का खर्च"), units.money(spend),
+                Modifier.weight(1f).clickable(onClick = onSpend),
+                // A new month starts from zero, so last month stays in sight.
+                if (spend == 0.0 && lastMonth > 0) tr(
+                    "${name.format(month.minusMonths(1))}: ${units.money(lastMonth)} · tap to see",
+                    "${name.format(month.minusMonths(1))}: ${units.money(lastMonth)} · देखने के लिए दबाएँ",
+                ) else tr("Tap to see details", "पूरा हिसाब देखने के लिए दबाएँ"),
+            )
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, tr("Settings", "सेटिंग")) }
         }
         if (nearest != null) {

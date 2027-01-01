@@ -40,6 +40,7 @@ import com.noxproject.noxgarage.ui.GarageViewModel
 import com.noxproject.noxgarage.ui.screens.cockpit.CockpitScreen
 import com.noxproject.noxgarage.ui.screens.cockpit.FillScreen
 import com.noxproject.noxgarage.ui.screens.home.HomeScreen
+import com.noxproject.noxgarage.ui.screens.spend.SpendScreen
 import com.noxproject.noxgarage.ui.screens.onboarding.NameScreen
 import com.noxproject.noxgarage.ui.screens.onboarding.VehicleFormScreen
 import com.noxproject.noxgarage.ui.screens.onboarding.WelcomeScreen
@@ -146,7 +147,7 @@ private fun NoxNav() {
                 nav.navigate("welcome") { popUpTo(nav.graph.id) { inclusive = true } }
             }
             HomeScreen(
-                state, onOpen = { nav.navigate("cockpit/$it") }, onSettings = { nav.navigate("settings") },
+                state, onSpend = { nav.navigate("spend") }, onOpen = { nav.navigate("cockpit/$it") }, onSettings = { nav.navigate("settings") },
                 onWeather = { nav.navigate("weather") },
                 onPrices = { nav.navigate("prices") },
                 onFill = { nav.navigate("fill/$it?log=0") },
@@ -184,6 +185,7 @@ private fun NoxNav() {
                 onEmpty = { nav.navigate("welcome") { popUpTo(nav.graph.id) { inclusive = true } } },
             )
         }
+        composable("spend") { SpendScreen(state, back) }
         composable("prices") { PricesScreen(vm, state, back) }
         composable("about") { AboutScreen(back) }
         composable("units") { UnitsScreen(vm, state, back) }
